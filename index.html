@@ -260,6 +260,14 @@ footer{bottom:3.6%}
 footer{bottom:2.6%}
 footer button{height:11.4cqw}
 }
+
+/* Touch comfort on physical phones: keep original silhouettes, enlarge the small hit targets. */
+@media (pointer:coarse){
+ .round{min-width:48px;min-height:48px}
+ footer button{height:max(12cqw,48px)}
+ #tools button{height:max(8.6cqw,44px)}
+ #moreToggle{height:max(8.2cqw,44px)}
+}
 </style></head>
 <body>
 <!--
