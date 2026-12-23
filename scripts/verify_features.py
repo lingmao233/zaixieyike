@@ -230,6 +230,26 @@ def media_fallback(browser, device, url):
             expect(all(r[0] == 44100 and r[1] == readings[0][1] for r in readings)
                    and 0 < readings[0][2] < readings[1][2] < readings[2][2],
                    "fallback PCM preserves fracture sample rate and three gain levels")
+            # Check actual material WAVs (including two layers at different rates)
+            # without relying on support for playbackRate or element volume.
+            results = page.evaluate("""async()=>{
+              const rows=[];
+              for (const i of [0,1,2,6,8,10,18,21,27,39,40,54,65,124,164,169,173,199]){
+                toySound('open',1,{priority:3},i);
+                const src=htmlMedia.find(a=>!a.paused).src;
+                const data=await (await fetch(src)).arrayBuffer();
+                const header=new DataView(data);
+                const pcm=new Int16Array(data,44);
+                let peak=0;
+                for(const sample of pcm)peak=Math.max(peak,Math.abs(sample));
+                rows.push([header.getUint32(24,true),pcm.length,peak,pcm.slice(0,192).join(',')]);
+                playback.stop(0)
+              }
+              return rows
+            }""")
+            expect(len(set(r[3] for r in results)) == 18 and results[0][0] == 44100
+                   and all(r[0] in (22050,44100) and r[1] > 1000 and 5000 < r[2] < 32767 for r in results),
+                   "18 distinct audible material attacks in local HTML audio")
         page.evaluate("plays.length=0")
         page.locator("#next").tap()
         page.touchscreen.tap(x, y)

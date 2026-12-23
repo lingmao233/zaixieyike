@@ -162,8 +162,10 @@ const playback = (() => {
    try { ctx.suspend()?.catch(() => {}); } catch (_) {}
   }
   try {
-   for (const key of ['knock','press','shell','snap']) {
-    for (const id of foleyTakes[key]) buffer(id);
+   for (const action of ['touch','open']) {
+    const cue = materialCue(index, action);
+    const choices = foleyTakes[cue.layers[0][0]];
+    choices.forEach((id, take) => buffer(voiceSample(id, cue, take)));
    }
   } catch (_) { /* Retry lazily on a gesture. */ }
  }
@@ -231,10 +233,11 @@ const playback = (() => {
   monitor();
  }
 
- function buffer(id) {
+ function buffer({id, pcm, rate}) {
   if (buffers.has(id)) return buffers.get(id);
-  const pcm = samplePCM(id), b = ctx.createBuffer(1, pcm.length, sampleRates[id]);
+  const b = ctx.createBuffer(1, pcm.length, rate);
   b.getChannelData(0).set(pcm);
+  if (buffers.size >= 64) buffers.delete(buffers.keys().next().value);
   buffers.set(id, b);
   return b;
  }
@@ -242,11 +245,11 @@ const playback = (() => {
  // HTML audio is a last resort for WebViews without a usable AudioContext.
  // Some mobile players ignore element.volume. Bake the requested gain
  // into the local WAV. Quantize it to bound cache churn while dragging.
- function mediaUrl(id, gain) {
+ function mediaUrl({id, pcm, rate}, gain) {
   const step = Math.round(gain * 32);
   const key = id + ':' + step;
   if (urls.has(key)) return urls.get(key);
-  const pcm = samplePCM(id), size = pcm.length * 2, rate = sampleRates[id];
+  const size = pcm.length * 2;
   const bytes = new Uint8Array(44 + size), view = new DataView(bytes.buffer);
   for (const [offset, label] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']]) {
    for (let i=0; i<label.length; i++) bytes[offset+i] = label.charCodeAt(i);
@@ -272,7 +275,7 @@ const playback = (() => {
   return url;
  }
 
- function playMedia(id, gain, rate, channel, priority) {
+ function playMedia(clip, gain, rate, channel, priority) {
   if (typeof Audio === 'undefined') return;
   try {
    let v = media.find(v => v.audio.paused);
@@ -286,26 +289,27 @@ const playback = (() => {
    v.priority = priority;
    const a = v.audio;
    a.pause();
-   a.src = mediaUrl(id, gain);
+   a.src = mediaUrl(clip, gain);
    try { a.preservesPitch = false; } catch (_) {}
    try { a.playbackRate = rate; } catch (_) {}
    a.play()?.catch(() => {});
   } catch (_) { /* A browser can disallow both playback paths. */ }
  }
 
- function play(key, volume, {channel='action', priority=1, pitch=1} = {}) {
+ function play(key, volume, {channel='action', priority=1, pitch=1, cue} = {}) {
   const choices = foleyTakes[key];
   if (!audible() || !choices) return 0;
   // Pick a different recording without consuming the procedural art seed.
-  const last = lastTake.get(key);
+  const route = cue ? cue.id : key;
+  const last = lastTake.get(route);
   let take = Math.floor(Math.random() * (choices.length - (last == null ? 0 : 1)));
   if (last != null && take >= last) take++;
-  const id = choices[take];
+  const clip = voiceSample(choices[take], cue, take);
   const gain = clamp(volume) * (soundLevel === 1 ? .39 : soundLevel === 3 ? 1.34 : 1);
-  const rate = clamp(pitch * (.963 + Math.random() * .074), .72, 1.35);
+  const rate = clamp(pitch * (cue?.pitch || 1) * (.975 + Math.random() * .05), .72, 1.35);
   if (!ctx || ctx.state === 'closed') unlock();
   if (!ctx) {
-   playMedia(id, gain, rate, channel, priority);
+   playMedia(clip, gain, rate, channel, priority);
   } else {
    if (voices.size >= 6) {
     let victim;
@@ -315,7 +319,7 @@ const playback = (() => {
    }
    try {
     const src = ctx.createBufferSource(), amp = ctx.createGain();
-    src.buffer = buffer(id);
+    src.buffer = buffer(clip);
     src.playbackRate.value = rate;
     amp.gain.value = gain;
     src.connect(amp);
@@ -331,11 +335,11 @@ const playback = (() => {
     monitor();
    } catch (_) {
     retry = true;
-    playMedia(id, gain, rate, channel, priority);
+    playMedia(clip, gain, rate, channel, priority);
    }
   }
-  lastTake.set(key, take);
-  return soundLength[id] / rate;
+  lastTake.set(route, take);
+  return 1000 * clip.pcm.length / (clip.rate * rate);
  }
 
  if (!mini) {

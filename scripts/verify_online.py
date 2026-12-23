@@ -248,7 +248,7 @@ def main(URL: str) -> int:
         page.touchscreen.tap(cx, cy)
         page.wait_for_function("playback.context?.state==='running' && broken>0")
         check(page.evaluate("navigator.audioSession.type") == "playback", "gesture sets simulated audioSession playback")
-        check(page.evaluate("Object.values(foleyTakes).every(a => a.length >= 2) && Object.keys(recordings).length === 58"),
+        check(page.evaluate("Object.values(foleyTakes).every(a => a.length >= 2) && Object.keys(recordings).length === 215 && Object.keys(soundDesigns).length === 200"),
               "complete embedded foley bank")
         page.locator("#soundToggle").tap()
         check(page.evaluate("!soundOn && !playback.active && navigator.audioSession.type==='auto'"), "mute stops audio")

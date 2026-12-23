@@ -13,7 +13,7 @@ def measure(path):
     with wave.open(str(path), "rb") as f:
         rate = f.getframerate()
         assert (f.getnchannels(), f.getsampwidth()) == (1, 2), path
-        expected = 44100 if path.stem.startswith(("shell", "snap")) else 22050
+        expected = 44100 if path.stem.rstrip("0123456789") in ("shell", "snap") else 22050
         assert rate == expected, path
         raw = f.readframes(f.getnframes())
     samples = [abs(x) for x, in struct.iter_unpack("<h", raw)]
@@ -39,7 +39,13 @@ if __name__ == "__main__":
         assert onset < 15 and 25 < duration < 550 and peak > .25 and db > -40, clip
         groups[clip.stem.rstrip("0123456789")].append(info)
         starts.append(onset)
-    assert len(bank) == 58 and len(groups) == 13
+    rows = [row.split("\t") for row in (ROOT / "sound-design.tsv").read_text("utf-8").splitlines()
+            if row and not row.startswith("#")]
+    assert len(rows) == len(set(r[0] for r in rows)) == 200
+    assert len(bank) == 215 and len(groups) == 67
+    assert {key for r in rows for key in r[1:5]} <= groups.keys()
+    for col in (1, 3):
+        assert len({tuple(r[col:col+2]) for r in rows}) == len(rows)
     print("Family    Takes | duration ms | onset ms | peak dBFS | RMS dBFS")
     for key, variants in sorted(groups.items()):
         assert len(variants) >= 2

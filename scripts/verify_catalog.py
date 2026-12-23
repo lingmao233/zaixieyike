@@ -39,8 +39,9 @@ id=>{
  const failures=[];
  if(fingers.size||ghosts.length||broken||opened||drops.length||pending.length)failures.push('stale state');
  if(scene.tiles.length>1024)failures.push('tile limit');
- for(const key of [recipe.hit,recipe.rub]){
-  if(key&&!foleyTakes[materialSounds[key]?.[0]||key])failures.push('bad mapping '+key);
+ for(const action of ['touch','open','chip','dent','rub','grit','squeeze','lift','collision']){
+  const cue=materialCue(id, action);
+  if(!cue.layers.every(([family])=>foleyTakes[family]?.length>=2))failures.push('bad mapping '+action);
  }
  // Some foods have a hole in the centre. Hit the nearest actual piece.
  const distance=p=>(p.x-216)**2+(p.y-216)**2;
@@ -59,7 +60,8 @@ id=>{
  if(fingers.get(1)?.depth<.2)failures.push('first contact');
  testTime+=14;lift(1);update(testTime,14);
  if(!broken)failures.push('no yield');
- if(testNotes.length<2)failures.push('no impact');
+ if(testNotes.length<2||!testNotes.includes(soundFor(id).hit))failures.push('missing material impact');
+ if(testNotes.includes('camera')!==(soundFor(id).hit==='camera'))failures.push('stray shutter');
  if(!bodyReady)failures.push('no surface');
  const pressNotes=testNotes.join('+');
  testTime+=210;
@@ -123,7 +125,7 @@ def run(browser, url, backend, preload):
     times = sorted(q["ms"] for q in records)
     print("Engine", backend, "modes", len(set(q["mode"] for q in records)),
           "selection (ms) p50/p95", round(median(times), 1), round(times[int(len(times) * .95)], 1))
-    print("Tap notes", Counter(q["pressNotes"] for q in records))
+    print("Distinct contact/impact pairs", len(Counter(q["pressNotes"] for q in records)))
     print("Errors", errors[:4])
     ctx.close()
     return not errors and not any(q["failures"] for q in records)

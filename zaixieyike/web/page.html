@@ -85,10 +85,15 @@ if (/^https?:$/.test(location.protocol)) {
 </footer>
 </section>
 <section id="shelf" hidden>
-<div class="bar"><button id="back" class="round" type="button" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><h2>捏捏图鉴</h2><b id="score"></b></div>
+<div class="bar"><div class="shelf-actions"><button id="back" class="round" type="button" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+<button id="audition" type="button" aria-pressed="false" aria-label="图鉴试听">
+<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12M12 2v20M17 7v10m5-8v6"/></svg><span>试听</span>
+</button></div>
+<h2 id="shelfTitle">捏捏图鉴</h2><b id="score"></b>
+<button type="button" id="playHeard" hidden>捏这款</button></div>
 <nav id="seriesNav" aria-label="图鉴系列"></nav>
 <div class="shelf-tools" id="shelfTools">
-<input id="shelfSearch" type="search" placeholder="搜200款名称或标签（夜光/雪糕）" aria-label="搜索捏捏乐">
+<input id="shelfSearch" type="search" placeholder="搜200款名称或材质" aria-label="搜索捏捏乐">
 <button id="randomBtn" type="button">随机一款</button>
 </div>
 <div id="cards"></div>

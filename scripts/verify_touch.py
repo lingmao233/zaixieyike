@@ -273,8 +273,8 @@ def offline(browser, device, url):
     page.goto(url + "icon-48.png")
     page.evaluate("""async()=>{
       let c=await caches.open('other-app');await c.put('/unrelated',new Response('safe'));
-      let recent=await caches.open('nienie:'+location.origin+'/:v3');
-      await recent.put('/index.html',new Response('v3'));
+      let recent=await caches.open('nienie:'+location.origin+'/:v4');
+      await recent.put('/index.html',new Response('v4'));
       let old=await caches.open('nienie-classic-v2');
       await old.put('/index.html',new Response('v2'));await old.put('/sibling/index.html',new Response('sibling'))
     }""")
@@ -283,7 +283,7 @@ def offline(browser, device, url):
     expect(page.evaluate("""async()=>{
       const names=await caches.keys();
       const current='nienie:'+location.origin+'/:';
-      return names.includes(current+'v4')&&!names.includes(current+'v3')
+      return names.includes(current+'v5')&&!names.includes(current+'v4')
         &&names.includes('other-app')&&!!(await caches.match('/unrelated'))&&!!(await caches.match('/sibling/index.html'))
         &&!(await (await caches.open('nienie-classic-v2')).match('/index.html'))
     }"""), "worker only migrates its own paths")

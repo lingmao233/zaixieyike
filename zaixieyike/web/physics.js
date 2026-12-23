@@ -26,7 +26,7 @@ function hexToRgb(hex){
 function playClinkSafe(now,vol=.35){
  if(now-lastClink<110)return;
  lastClink=now;
- if(typeof synthClink==='function'){try{synthClink(vol)}catch(_){}}
+ toySound('collision',vol,{priority:0,original:'down'})
 }
 function makeArt(id,detail){
  let prev=D;D=detail;seed=id*1351+89;
@@ -209,7 +209,7 @@ function dropColorSwirl(hex){
  }
  if(typeof injectColorDrops==='function')injectColorDrops(cx,cy,rgb,18,26);
  if(typeof trackPlaySession==='function')trackPlaySession();
- sfx('squish',.35);buzz(.32);
+ toySound('squeeze',.35,{original:'squish'});buzz(.32);
  if(scene&&body&&rgba)rebuild(Date.now());
  wake()
 }
@@ -678,7 +678,9 @@ function interact(p,x,y,now,first){
  case 'camera':
  if((z&&z.kind==='lens')||(!cameraFlashed&&hypot(x-216,y-218)<60)){
   cameraFlashed=true;cameraFlash=1;cameraFlashPos={x:z?z.x:216,y:z?z.y:218};
-  if(typeof synthClick==='function'){try{synthClick()}catch(_){}}
+  // The first shutter is part of the camera's own opening cue. Other
+  // shapes sharing this flash animation should never trigger a shutter.
+  if(opened && (isMini||soundFor(index).hit==='camera'))synthClick();
   spawnSparkles(cameraFlashPos.x,cameraFlashPos.y,16,48,['#ffffff','#8ef7ff','#ff9ee4','#c8a2ff','#ffe87c'])
  }
  n=splitShell(x,y,z&&z.kind==='ear'?42:r*1.12,1);

@@ -1,17 +1,23 @@
 # 再捏一颗 · 脆皮捏捏
 
-**1.1.0 体验版 · 网页 v4**　轻点听壳裂开，按住滑动把碎片揉进馅里。双指从两侧向里捏，可以把流心挤出来。保留经典 24 款、扩展 176 款和 DIY。
+**1.1.0 体验版 · 网页 v5**　轻点听壳裂开，按住滑动把碎片揉进馅里。双指从两侧向里捏，可以把流心挤出来。保留经典 24 款、扩展 176 款和 DIY。
 
-**[手机直接试玩](https://lingmao233.github.io/zaixieyike/?v=4)** · [单文件网页](index.html) · [局域网试玩](手机试玩.cmd) · [测试记录](docs/verification/README.md) · [来源说明](SOURCE_NOTICE.md)
+**[手机直接试玩](https://lingmao233.github.io/zaixieyike/?v=5)** · [点图试听](https://lingmao233.github.io/zaixieyike/?v=5&listen=1) · [200 款声音和参考](docs/material-sounds.md) · [单文件网页](index.html) · [局域网试玩](手机试玩.cmd) · [测试记录](docs/verification/README.md) · [来源说明](SOURCE_NOTICE.md)
 
 <img src="docs/screenshots/01-home.png" width="260" alt="流心咸鸭蛋首屏"> <img src="docs/screenshots/05-egg-broken.png" width="260" alt="捏开蛋壳后推动流心">
 
 ## 试玩
 
-- **手机直接打开**　用 Safari 或 Chrome 打开 [GitHub Pages 体验版](https://lingmao233.github.io/zaixieyike/?v=4)。试捏流心咸鸭蛋，再点“下一个”听海盐薄巧。**长按首页的扬声器按钮**可以选择轻声、标准或响亮。
+- **手机直接打开**　用 Safari 或 Chrome 打开 [GitHub Pages 体验版](https://lingmao233.github.io/zaixieyike/?v=5)。试捏流心咸鸭蛋，再点“下一个”听海盐薄巧。**长按首页的扬声器按钮**可以选择轻声、标准或响亮。
 - **电脑**　用浏览器打开下载后的 `index.html`。左右方向键换款，R 重捏，按住 Shift 拖动可模拟双指。将焦点移到食物后可用空格按压。
 - **iPhone 或 Android 手机**　电脑和手机接入同一个可信 Wi-Fi。在装有 Python 3 的 Windows 电脑双击 `手机试玩.cmd`。按电脑页面上的地址在 Safari 或 Chrome 打开，装有 OpenCV 的电脑还会显示本地生成的二维码。关掉命令窗口即可停止分享。其他系统可运行 `python scripts/preview.py --lan --show`。
 - **离线安装与倾斜**　将 [dist](dist/) 内的文件一起部署到可用的 HTTPS 站点。Safari 中可用“分享 → 添加到主屏幕”。局域网 HTTP 试玩只用于测试触摸和声音。仓库已有的 [v1.0.0 APK](release/zaixieyike-android-v1.0.0.apk) 和 [历史发布页](https://github.com/lingmao233/zaixieyike/releases/tag/v1.0.0) 对应旧版。本地构建不会自动更新 GitHub Pages。
+
+## 先听再选
+
+在图鉴左上角点“试听”。点一张图，先听破开，再听揉动。连续点不同款，上一款会立刻收声。选好后点“捏这款”进入游戏。只试听不会记入进度。切到“全部”可以搜名称，也能搜“拉丝”“气泡”“脆断”等声音特征。
+
+<img src="docs/screenshots/12-audition.png" width="260" alt="图鉴里点图试听，右上角可以直接捏这款">
 
 ## 怎么玩
 
@@ -22,7 +28,7 @@
 
 ## 这一版改了什么
 
-- **声音**　从已有的四条工坊原稿中剪出 13 组、58 段短拟音。网页 v4 重做了脆皮初裂和连续揉碎的声音。八段主裂声保留 44.1 kHz 采样率，按压和揉馅声在破壳时让出空间。新增响亮档和[音量测试记录](docs/verification/audio-v4.md)。在进入下一款时只淡出旧音，保留可用的音频通道。处理系统中断、音频时钟停滞、页面恢复和静音切换。
+- **声音**　200 款分别配置了破开和揉动的声音。67 组、215 个短片段构成音效库。比如海盐薄巧是短促的折断，芝麻蛋卷是卷层连续碎裂，珍珠奶茶有颗粒弹动和液体晃动。每款有多个变化，换款只淡出旧音，保留音频通道。详见[声音表](docs/material-sounds.md)和[音频与触摸验证](docs/verification/audio-v5.md)。
 - **跟手性**　触点立即产生形变，快速松手也能触发破壳。第一次按到圆环或配料中央的空隙时，可压到近旁的真实壳边或配料。重捏复用原画。支持后台绘图时只提前准备下一款。
 - **绘制**　借助 WebGL 2 和 WebAssembly 加速裂纹、液体和表面形变。保留标量和纯 JavaScript 路径。持续掉帧时临时降低拖动时的画布分辨率，停止后自动恢复。小屏横屏分开摆放食物和操作区。
 - **离线版**　网页内嵌音效和渲染代码，PWA 更新只清理本游戏对应路径的旧缓存。Android 壳保持离线，修正了马达脉冲的起始时序。

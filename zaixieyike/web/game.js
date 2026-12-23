@@ -273,7 +273,7 @@ function choose(n){
  closeToppings(true);
  prime();
  write('last',n);
- startGame(n);sfx('down',.26,{priority:0});buzz(.25);
+ startGame(n);toySound('touch',.22,{priority:0,original:'down'});buzz(.25);
  swapAnimation?.cancel();
  if(!reduceMotion)swapAnimation=$('board').animate?.([{opacity:.8},{opacity:1}],{duration:105})
 }
@@ -683,7 +683,7 @@ $('studioSave').onclick=()=>{
  write('fillHex','');write('thread',cfg.thread);write('bubbles',cfg.bubbles);write('viscosity',cfg.viscosity);
  showDiy();
  buildNav();
- $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+ $('shelfSearch').placeholder='搜'+items.length+'款名称或材质';
  choose(newId);
  notify('已保存「'+label+'」，开捏吧！')
 };
@@ -753,11 +753,67 @@ function buildNav(){
   nav.append(b);return [entry.key,b]
  })
 }
+// Audition uses the same two gestures as gameplay. Changing the filter or
+// leaving the shelf cancels the second gesture as well as the current voice.
+let listening=false, heard=-1, heardTile=null, auditionTimer=0;
+function stopAudition(){
+ clearTimeout(auditionTimer);
+ auditionTimer=0;
+ if(heard>=0)playback.stop(.008,'preview')
+}
+function auditionControls(){
+ const enable=listening&&!soundOn;
+ $('playHeard').hidden=!listening||(!enable&&heard<0);
+ $('playHeard').textContent=enable?'开启音效':'捏这款';
+ $('score').hidden=!$('playHeard').hidden;
+}
+function clearAudition(){
+ stopAudition();
+ heardTile?.classList.remove('heard');
+ heardTile?.removeAttribute('aria-current');
+ heardTile=null;heard=-1;
+ auditionControls()
+}
+function toggleAudition(value){
+ listening=value;
+ clearAudition();
+ $('shelf').classList.toggle('listening',value);
+ $('audition').setAttribute('aria-pressed',String(value));
+ $('audition').querySelector('span').textContent=value?'退出':'试听';
+ $('shelfTitle').textContent=value?'点图试听':'捏捏图鉴'
+}
+function hearToy(i,tile){
+ clearAudition();
+ heard=i;heardTile=tile;
+ tile.classList.add('heard');tile.setAttribute('aria-current','true');
+ auditionControls();
+ if(!soundOn){notify('点右上角开启音效');return}
+ prime();
+ const duration=toySound('open',1,{channel:'preview',priority:3},i);
+ auditionTimer=setTimeout(()=>{
+  auditionTimer=0;
+  if(listening&&heard===i&&!document.hidden){
+   toySound('rub',.73,{channel:'preview',priority:1},i)
+  }
+ },duration+75)
+}
+$('audition').onclick=()=>toggleAudition(!listening);
+$('playHeard').onclick=()=>{
+ if(!soundOn){
+  setSound(savedSoundLevel(),false);showSound();auditionControls();
+  if(heard>=0)hearToy(heard,heardTile);
+  return
+ }
+ if(heard>=0){const id=heard;closeShelf();choose(id)}
+};
+window.addEventListener('blur',stopAudition);
+window.addEventListener('pagehide',stopAudition);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAudition()});
 function matchItem(id,q){
  const it=items[id];if(!it)return false;
  const tag=(typeof wave2Tags!=='undefined'&&wave2Tags[id])||'';
  const s=getItemSeries(id);
- const hay=(it[0]+' '+it[1]+' '+it[2]+' '+it[3]+' '+tag+' '+(s?s.label:'')).toLowerCase();
+ const hay=(soundFor(id).caption+' '+it[0]+' '+it[1]+' '+it[2]+' '+it[3]+' '+tag+' '+(s?s.label:'')).toLowerCase();
  return hay.includes(q)
 }
 function shelf(keyOrIndex){
@@ -769,6 +825,7 @@ function shelf(keyOrIndex){
  renderShelf(true)
 }
 function renderShelf(scrollNav=false){
+ if(listening)clearAudition();
  stopThumbBatch();
  const token=shelfToken;
  const list=$('cards'),q=$('shelfSearch').value.trim().toLowerCase();
@@ -849,15 +906,24 @@ function renderShelf(scrollNav=false){
    queueThumb(i,slot,token)
   }
   let label=document.createElement('span');label.className='tile-name';label.textContent=items[i][0];
-  b.append(slot,label);
-  b.onclick=()=>{closeShelf();choose(i)};
+  let tone=document.createElement('span');tone.className='tile-sound';tone.textContent=soundFor(i).caption;
+  b.append(slot,label,tone);
+  b.onclick=()=>{if(listening){hearToy(i,b);return}closeShelf();choose(i)};
   frag.append(b)
  }
  list.append(frag)
 }
-function closeShelf(){stopThumbBatch();$('play').hidden=false;$('shelf').hidden=true;tilt.sync();wake()}
+function closeShelf(){toggleAudition(false);stopThumbBatch();$('play').hidden=false;$('shelf').hidden=true;tilt.sync();wake()}
 $('shelfSearch').oninput=()=>renderShelf(false);
 $('randomBtn').onclick=()=>{
+ if(listening){
+  const choices=[...$('cards').querySelectorAll('.tile')];
+  if(!choices.length)return;
+  if(choices.length>1&&heardTile)choices.splice(choices.indexOf(heardTile),1);
+  const tile=choices[floor(Math.random()*choices.length)];
+  tile.scrollIntoView({block:'nearest'});tile.click();
+  return
+ }
  const untried=[];
  for(let i=0;i<items.length;i++)if(!tried.has(i)&&i!==index)untried.push(i);
  const pool=untried.length?untried:Array.from({length:items.length},(_,i)=>i).filter(i=>i!==index);
@@ -866,16 +932,18 @@ $('randomBtn').onclick=()=>{
  closeShelf();choose(target);notify('随机选中 · '+items[target][0])
 };
 $('back').onclick=closeShelf;
-$('album').onclick=()=>{
+function openShelf(audition=false){
  closeToppings(true);mirrCancel();
  if(!$('tools').hidden)setToolsOpen(false);
  $('play').hidden=true;$('shelf').hidden=false;
  tilt.sync();
- $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+ $('shelfSearch').placeholder='搜'+items.length+'款名称或材质';
  $('shelfSearch').value='';
  buildNav();
- shelf(getItemSeries(index).key)
-};
+ toggleAudition(audition);
+ shelf(audition?'all':getItemSeries(index).key)
+}
+$('album').onclick=()=>openShelf();
 document.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key==='Escape'){
@@ -895,11 +963,22 @@ document.onkeydown=e=>{
 };
 restoreCustomSlimes();
 buildNav();
-$('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+$('shelfSearch').placeholder='搜'+items.length+'款名称或材质';
 const savedLast=read('last');
 const parsedLast=savedLast!==undefined&&savedLast!==null&&savedLast!==''?Number(savedLast):NaN;
 const initialIndex=Number.isInteger(parsedLast)&&parsedLast>=0&&parsedLast<items.length?parsedLast:0;
 showLevel();showSound();restoreDiy();syncTopUi();startGame(initialIndex);background();
+// Deep links from the sound guide prefilter the shelf only. No autoplay,
+// progress change or write to the last-used toy before a deliberate tap.
+const entryParams=new URLSearchParams(location.search);
+if(entryParams.get('listen')==='1'){
+ openShelf(true);
+ const id=Number(entryParams.get('toy'))-1;
+ if(Number.isInteger(id)&&id>=0&&id<BUILTIN_COUNT){
+  $('shelfSearch').value=items[id][0];
+  renderShelf()
+ }
+}
 
 /* Native-shell hooks: Android WebView routes the system Back gesture here first. */
 window.__nienieBack=function(){

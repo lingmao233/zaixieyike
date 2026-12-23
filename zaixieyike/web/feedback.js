@@ -92,13 +92,13 @@ function playMini(key,volume){
 function prime(){
  if(soundOn&&!mini)playback.unlock()
 }
-function setSound(i){
+function setSound(i,preview=true){
  if(!mini)playback.stop(0);
  soundLevel=i;soundOn=i!==0;write('sound',+soundOn);
  if(soundOn){
   write('volume',i);
   prime();
-  sfx('snap',mini ? .56 : .86)
+  if(preview)toySound('open',mini ? .56 : .84,{original:recipe.hit})
  }
  else if(!mini)playback.configureSession(false);
  else destroyAudioPool()
@@ -108,36 +108,28 @@ function pushBeat(v,now=Date.now()){
  if(beatLog.length>28)beatLog.shift()
 }
 
-// Source family and pitch. A change of material changes the actual recording,
-// including on extended and DIY toys. All times and pitch shifts are bounded.
-const materialSounds={
- shell:['shell',1],wax:['shell',.92],carapace:['shell',.84],
- snap:['snap',1],nut:['snap',.84],crisp:['snap',.97],ice:['snap',1.14],
- crystal:['snap',1.21],pearl:['snap',1.09],bite:['snap',.93],peel:['crumb',.87],
- crust:['crumb',.85],flake:['crumb',1.08],bread:['crumb',.91],crumb:['crumb',1],
- foam:['crumb',.94],puff:['crush',1.04],sparkle:['chip',1.21],fizz:['chip',1.12],
- pop:['pop',1.07],tea:['juice',1.12],fruit:['juice',.91],citrus:['juice',1.09],
- juice:['juice',1],squish:['cream',1.08],mochi:['cream',.86],milk:['cream',1],
- jelly:['cream',1.16],cream:['knead',.94],yolk:['knead',1.05],honey:['knead',.85],
- syrup:['knead',.91],slime:['knead',1],stretch:['knead',.83],
- down:['press',.95],up:['lift',1]
-};
+// Generic interface sounds are separate from the material under the finger.
 function sfx(key,volume=1,options={}){
  if(!soundOn||!key)return 0;
  if(mini)return playMini(options.original||key,volume);
- const [family,base]=materialSounds[key]||[key,1];
- const tint=1+(((index*17)%11)-5)*.007;
- const length=playback.play(family,volume,{...options,pitch:base*tint*(options.pitch||1)});
+ const length=playback.play(key,volume,options);
  if(length)pushBeat(volume*.82);
  return length
 }
-function synthClick(){sfx('chip',.55,{pitch:1.19,original:'snap'})}
+function toySound(action,volume,options={},id=index){
+ if(!soundOn)return 0;
+ if(mini)return playMini(options.original||recipe.hit,volume);
+ const cue=materialCue(id,action);
+ const length=playback.play(cue.layers[0][0],volume,{...options,cue});
+ if(length&&options.channel!=='preview')pushBeat(volume*.82);
+ return length
+}
+function synthClick(){sfx('camera',.39,{pitch:1.16,original:'snap'})}
 function synthTear(){sfx('bag',.67,{original:'peel'})}
-function synthClink(vol=.36){sfx('knock',vol,{pitch:1.33,original:'down'})}
+function synthClink(vol=.36){sfx('clink',vol,{pitch:1.09,original:'down'})}
+const shakerSounds={sesame:'rice',popboba:'bubble',tapioca:'boba',crumble:'crumb',glitter:'shells',seasalt:'snow'};
 function synthShake(kind){
- const grain=kind==='seasalt'||kind==='glitter';
- sfx(grain?'chip':kind==='crumble'?'crumb':'bag',grain?.26:.29,
-     {priority:0,pitch:grain?1.22:.95,original:'crumb'})
+ sfx(shakerSounds[kind]||'bag',.31,{priority:0,original:'crumb'})
 }
 
 function stopFeedback(){
@@ -170,8 +162,7 @@ function rubSound(power,now,contact){
  // continues on a stationary finger, and the trailing voice fades on lift.
  const crunchy=grit>.25&&(opened<3||Math.random()<min(.89,grit*.4));
  const volume=(.33+.52*power)*(hard&&!crunchy ? .73 : 1);
- const key=crunchy?'crush':recipe.rub;
- const length=sfx(key,volume,{channel:'rub',priority:0,pitch:rate,original:recipe.rub});
+ const length=toySound(crunchy?'grit':'rub',volume,{channel:'rub',priority:0,pitch:rate,original:recipe.rub});
  nextRub=now+clamp(length*(.79-.24*power),crunchy?168-46*power:86,231)
 }
 function fire(strength,now){
@@ -239,7 +230,7 @@ function feedback(event,power=1,contact){
   const fresh=hard&&p&&scene.data[texel(p.x,p.y)+3]>96&&
     scene.tiles[cellIndexHi[limitX(p.y)*S+limitX(p.x)]].state!==2;
   const touchVolume=fresh ? (mini ? .5 : .29) : .44;
-  sfx(fresh?'knock':'press',touchVolume,{priority:2,original:'down'});
+  toySound(fresh||!broken?'touch':'dent',touchVolume,{priority:2,original:'down'});
   buzz(.26);iosPulse()
  }else if(event==='crack'){
   const gap=now-lastCrack;
@@ -255,7 +246,7 @@ function feedback(event,power=1,contact){
      playback.stop(.008,'squeeze');
      playback.stop(.008,'fracture')
     }
-    sfx(key,first?1:.80,{priority:3,channel:'fracture'});
+    toySound('open',first?1:.80,{priority:3,channel:'fracture',original:key});
     // Keep the small chips and rubbing out of the first snap's quiet gap.
     nextChip=now+(first?167:119);
     nextRub=max(nextRub,now+(first?215:137));
@@ -265,21 +256,21 @@ function feedback(event,power=1,contact){
     // A run of fractures sounds like a cascade. Keep the large attack for
     // the first split, then let smaller flakes tail off through the paste.
     const density=clamp(1-opened/26,.42,1);
-    sfx('chip',(.32+.27*power)*density*(.83+Math.random()*.28),{priority:2,original:key});
+    toySound('chip',(.32+.27*power)*density*(.83+Math.random()*.28),{priority:2,original:key});
     nextChip=now+65+Math.random()*64;
     buzz(.42*power)
    }
   }else{
    const bubble=key==='pop';
    if(full){
-    sfx(key,bubble?.68:.81,{priority:2});
+    toySound('open',first?.96:bubble?.72:.83,{priority:2,channel:'fracture',original:key});
     nextRub=max(nextRub,now+120)
    }else if(gap>116)rubSound(.42,now);
    buzz((bubble?.76:.45)*power)
   }
  }else if(event==='squeeze'){
   if(now>=nextRub){
-   sfx(recipe.rub,.49,{channel:'squeeze',priority:1});nextRub=now+155;
+   toySound('squeeze',.57,{channel:'squeeze',priority:1,original:recipe.rub});nextRub=now+155;
    buzz(.27)
   }
  }else if(event==='rub'){
@@ -291,7 +282,7 @@ function feedback(event,power=1,contact){
   // primary fracture pulse, but cancel trailing friction and aftershocks.
   pending=pending.filter(p=>p.strength>=.6&&p.when-now<=80);
   if(now-lastPress>110&&now-lastCrack>(hard?240:82)){
-   sfx('up',.31,{priority:0});
+   toySound('lift',.31,{priority:0,original:'up'});
    if(now-lastBuzz>interval())buzz(.15)
   }
  }else if(event==='hold'&&level>1&&now-lastBuzz>162)buzz(.14)

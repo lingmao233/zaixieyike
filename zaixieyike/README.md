@@ -1,6 +1,6 @@
 # 游戏源码
 
-Web、PWA 与新构建的 Android WebView 使用同一份本地内容。此前打包的 APK 不随网页 v4 更新。整体使用说明见 [项目首页](../README.md)。社区来源、作者署名和旧版素材记录见 [SOURCE_NOTICE](../SOURCE_NOTICE.md) 及 [原上游 README](UPSTREAM_README.md)。
+Web、PWA 与新构建的 Android WebView 使用同一份本地内容。此前打包的 APK 不随网页 v5 更新。整体使用说明见 [项目首页](../README.md)。社区来源、作者署名和旧版素材记录见 [SOURCE_NOTICE](../SOURCE_NOTICE.md) 及 [原上游 README](UPSTREAM_README.md)。
 
 ## 生成网页
 
@@ -11,6 +11,7 @@ Web、PWA 与新构建的 Android WebView 使用同一份本地内容。此前�
 | 手指、双指镜像、静音、换款和图鉴 | [game.js](web/game.js)、[page.html](web/page.html)、[ui.css](web/ui.css) |
 | 裂纹、碎片、形变与液体 | [physics.js](web/physics.js)、[liquid.js](web/liquid.js)、[toppings.js](web/toppings.js) |
 | 姿态权限、方向校准和节电 | [tilt.js](web/tilt.js) |
+| 每款的拟音、时间间隔和图鉴试听说明 | [sound-design.tsv](sound-design.tsv)、[soundDesign.js](web/soundDesign.js) |
 | 音量、音色、敲击与裂壳触觉 | [feedback.js](web/feedback.js)、[materials.js](web/materials.js) |
 | 声音生命周期、音频中断恢复与备用播放器 | [playback.js](web/playback.js)、[samples.js](web/samples.js) |
 | 材质绘制与低性能回退 | [surface.js](web/surface.js)、[glSurface.js](web/glSurface.js)、[renderer/](renderer/) |
@@ -19,16 +20,20 @@ Web、PWA 与新构建的 Android WebView 使用同一份本地内容。此前�
 
 ## 重做声音
 
-`foley/` 已含全部 58 段单声道 PCM。普通构建无需再次访问声音工坊。需要修改素材时，从四条 [原始拟音](sounds-source/) 调整剪辑与混合。
+网页 v5 的 67 组 215 个单声道 WAV 已放在 `foley/`。普通构建无需运行剪辑脚本。八个 `shell` 和 `snap` 主裂片段为 44.1 kHz，其余为 22.05 kHz。历史脚本 `scripts/make_foley.py` 只负责从 [Seed Audio 原稿](sounds-source/) 重切原来的 58 段。本次新增 157 个 Sound 片段已作为处理好的素材随源码提供。
+
+在 [sound-design.tsv](sound-design.tsv) 中按图鉴名称定位。主声和副声组成第一次破开，内芯和颗粒决定后续揉捏。间隔以毫秒为单位，速度以原速的百分比表示。每组音源使用同名的小写字母和数字编号，如 `ice0.wav`，至少两条。构建时检查两个组合在各款之间都不重复。
+
+[soundDesign.js](web/soundDesign.js) 按动作和材质安排片段。每个动作合成一个短缓冲区，Web Audio 和备用本地 WAV 共用混音。图鉴试听依次触发破开和揉捏，离开、换款或切到后台会取消尾声。查看[逐款参考](../docs/material-sounds.md)和[验证记录](../docs/verification/audio-v5.md)。
 
 ```sh
-python -m pip install numpy scipy
-python scripts/make_foley.py
-python scripts/verify_audio.py
 node zaixieyike/build_web.mjs
+python scripts/verify_audio.py
+python scripts/verify_materials.py
+python scripts/verify_audition.py
 ```
 
-生成脚本中剪辑位置和时长单位均为毫秒。网页 v4 的 8 段主裂声保留原稿 44.1 kHz，另外 50 段使用 22.05 kHz。构建器逐段读取采样率，Web Audio 和备用 WAV 播放器共享时长与音量设置。可用 `python scripts/verify_mix.py` 检查主裂声的响度和峰值，见[测试条件](../docs/verification/audio-v4.md)。`knock`、`press` 表示壳与软芯的接触。`shell`、`snap`、`chip`、`crumb`、`crush` 对应壳裂、脆断、细碎屑、酥脆与揉碎。`cream`、`knead`、`pop`、`juice` 对应软馅、揉泥、爆珠与汁液。`lift`、`bag` 是松手与包装。`audio/`、`audio-original/` 与 `scripts/prepare_audio.py` 来自历史版本，不参与当前构建。
+后两个脚本需要 Playwright 和 Chrome。音频渲染还需要 NumPy 和 SciPy，试听界面还使用 Playwright WebKit。
 
 Web Audio 在页面范围内复用。按下时在真实手势中请求启动，换款会短暂淡出上一款。Safari 在失去焦点后曾出现 [状态正常但声音停止的情况](https://bugs.webkit.org/show_bug.cgi?id=276016)。播放器同时检查状态和音频时钟，退到后台就清理旧计时器。遇到关闭、时钟停滞或无法恢复的中断，下一次交互会建立新通道。连续失败时暂时改用本地 WAV 播放。声音开关独立于震动开关。
 

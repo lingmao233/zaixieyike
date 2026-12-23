@@ -32,9 +32,29 @@ for (const key of ['knock','press','shell','snap','chip','crush','crumb','knead'
   if (!(takes[key]?.length >= 2)) throw Error('Missing foley takes: ' + key);
 }
 
+// Stable catalogue names keep audio and artwork paired even if the shelf is sorted.
+const designs = Object.create(null);
+const pairs = [new Set(), new Set()];
+for (const row of readFileSync('sound-design.tsv','utf8').split(/\r?\n/)) {
+  if (!row || row.startsWith('#')) continue;
+  const [name, hit, detail, filling, grain, motion, delay, speed, caption] = row.split('\t');
+  if (!caption || designs[name] || !(delay >= 12 && delay <= 155 && speed >= 75 && speed <= 128)) {
+    throw Error('Invalid sound design: ' + name);
+  }
+  for (const family of [hit,detail,filling,grain]) {
+    if (!(takes[family]?.length >= 2)) throw Error(name + ' needs two takes of ' + family);
+  }
+  for (const [set,key] of [[pairs[0], hit+'+'+detail], [pairs[1], filling+'+'+grain]]) {
+    if (set.has(key)) throw Error('Duplicate sound pair for ' + name + ': ' + key);
+    set.add(key);
+  }
+  designs[name] = {hit, detail, filling, grain, motion, delay:+delay, pitch:+speed/100, caption};
+}
+
 function assemble(names) {
   return 'const foleyTakes=' + JSON.stringify(takes) + ',soundLength=' + JSON.stringify(durations) + ',sampleRates=' + JSON.stringify(rates) + ';\n' + names.map((f) => read(f + '.js')).join('\n')
     .replace('/* recordings */ {}', () => JSON.stringify(recordings))
+    .replace('/* sound designs */ {}', () => JSON.stringify(designs))
     .replace("/* surface.frag */ ''", () => JSON.stringify(readFileSync('renderer/surface.frag','utf8').replace(/\r\n/g,'\n')))
     .replace("/* surface-simd.wasm */ ''", () => JSON.stringify(readFileSync('renderer/surface-simd.wasm').toString('base64')))
     .replace("/* surface.wasm */ ''", () => JSON.stringify(readFileSync('renderer/surface.wasm').toString('base64')));
@@ -47,7 +67,7 @@ const artwork = artNames.map(f => read(f + '.js')).join('\n');
 const shared = ['glSurface', 'surface', 'liquid', 'toppings'];
 // Upstream analytics.js is deliberately not bundled: it beacons to an external counter service.
 // This personal build has to stay fully offline and must make zero third-party requests.
-const web = assemble(['browser', ...shared, 'samples', 'playback', 'feedback', 'physics', 'tilt', 'preload', 'game']);
+const web = assemble(['browser', ...shared, 'samples', 'soundDesign', 'playback', 'feedback', 'physics', 'tilt', 'preload', 'game']);
 const html = read('page.html')
   .replace('/* styles */', () => read('ui.css'))
   .replace('/* artwork */', () => "'use strict';\n" + artwork)
@@ -70,4 +90,4 @@ if (existsSync('pwa')) {
     copied++;
   }
 }
-console.log(JSON.stringify({ bytes: Buffer.byteLength(html), sounds: Object.keys(recordings).length, copiedPwaAssets: copied, dist }, null, 2));
+console.log(JSON.stringify({ bytes: Buffer.byteLength(html), sounds: Object.keys(recordings).length, designs: Object.keys(designs).length, copiedPwaAssets: copied, dist }, null, 2));

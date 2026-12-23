@@ -16,6 +16,12 @@
 - 基线提供：200 款物品定义与程序化 Canvas 2D 美术（`web/food.js`、`web/extraArtLib.js`、`web/catalogExtra1..6.js`）、软体/破壳/流心物理（`web/physics.js`、`web/liquid.js`）、72 段 WAV 录音（`audio/*.wav`）、音效与震动层（`web/feedback.js`）、界面与交互（`web/page.html`、`web/ui.css`、`web/game.js`）、PWA/构建思路（原 `build.mjs`）。
 - 上游还有微信小游戏、微信小程序、抖音小游戏工程；本次交付**只使用 Web 构建路径**，不打包这些小程序工程（Android APK 是原生 WebView 壳 + 同一单文件 Web 应用）。
 
+## 网页 v5 材质拟音
+
+本次用 OpenAI Sound 生成八组拟音原稿，分别处理薄壳、鲜果、软馅、冰饮、晶石、捏捏玩具、面包米食、液体。剪取瞬态、调整采样速度和响度并淡化切口，得到 54 组 157 个独立片段。它们和先前的 Seed Audio 拟音共同组成 [foley](zaixieyike/foley/) 中的 215 段素材。不同动作根据[逐款配声表](zaixieyike/sound-design.tsv)混合播放。
+
+公开的[逐款参考](docs/material-sounds.md)和用户提供的视频用于对照声音、动作或质感。游戏不包含这些参考来源的音视频，也不在运行时访问外站。
+
 ## 网页 v4 破壳声更新
 
 沿用仓库中已有的四条工坊原稿。对照过[脆片系列](https://www.bilibili.com/video/BV1d28i6rEhT/?t=8)、[黄油捏捏厚度对比](https://www.bilibili.com/video/BV1EWYv6JESL/?t=9)和[脆皮软心砖](https://www.bilibili.com/video/BV1kSNVeyEL9/?t=1)的断裂节奏。实拍音频只用来试听，没有混入游戏或提交到仓库。生成过程见[拟音脚本](scripts/make_foley.py)。
