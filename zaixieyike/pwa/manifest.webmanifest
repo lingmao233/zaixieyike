@@ -1,0 +1,26 @@
+{
+  "name": "再捏一颗 · 脆皮捏捏",
+  "short_name": "再捏一颗",
+  "description": "暖木桌上的脆皮捏捏模拟器。24 款首弹原版体验，裂壳、流心、慢回弹与 ASMR。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e7c7a7",
+  "theme_color": "#e5c3a1",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

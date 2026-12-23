@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#e5c3a1">
+<meta name="description" content="再捏一颗：暖木桌上的脆皮捏捏模拟器。24 款首弹原版体验，裂壳、流心、慢回弹与 ASMR，可离线安装。">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<title>再捏一颗 · 脆皮捏捏</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>/* styles */</style></head>
+<body>
+<!--
+  PINNED WORLD · 原版 @🐟《再捏一颗》/ 烤拉拉视频为唯一视觉依据
+  Source: community rework https://github.com/Tyler-Ruiche/zainieyike (Tyler-Ruiche), adapted for EDY's personal use.
+  世界：暖奶油木纹桌面 / 透明起皱袋 / 宋体大标题 + 朱砂小印 / 墨绿主按钮 / 圆心图标钮。
+  首屏：图鉴 · — 01 / 24 — 流心咸鸭蛋 · 震动 / 提示 / 重捏 / 下一个；社区工具收纳进“更多玩法”。
+-->
+<canvas id="wood" aria-hidden="true"></canvas>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 4v15q6-1 10 1 4-2 10-1V4q-5 0-10 2v14M5 9l3 .4M5 12l3 .4"/><path stroke="#b34831" d="M16 5v6l1-1 1 1V5"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M3.5 8Q1 12 3.5 16M20.5 8Q23 12 20.5 16M11.5 17.5h1"/></symbol>
+<symbol id="undo" viewBox="0 0 24 24"><path d="M4 4v6h6M4.5 9a8.5 8.5 0 1 1 .1 7"/></symbol>
+<symbol id="go" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+<symbol id="bag" viewBox="0 0 24 24"><path d="M5 7h14l1 13H4L5 7Z"/><path d="M5 10h14M9 7V5.5a3 3 0 0 1 6 0V7"/><path d="m11 4.5 1 1.5 1-1.5" stroke="#b34831"/></symbol>
+<symbol id="dual" viewBox="0 0 24 24"><circle cx="8" cy="12" r="3.6"/><circle cx="16" cy="12" r="3.6"/><path d="M4 6 2 8l2 2M20 6l2 2-2 2" stroke-width="1.8"/></symbol>
+<symbol id="shaker" viewBox="0 0 24 24"><path d="M8 9h8l1.2 10.2A1.8 1.8 0 0 1 15.4 21H8.6a1.8 1.8 0 0 1-1.8-1.8L8 9Z"/><path d="M7.5 9a4.5 4.5 0 0 1 9 0"/><circle cx="10.5" cy="15.5" r=".7" fill="currentColor" stroke="none"/><circle cx="13.8" cy="14" r=".7" fill="currentColor" stroke="none"/><circle cx="12.2" cy="17.8" r=".7" fill="currentColor" stroke="none"/></symbol>
+<symbol id="diy" viewBox="0 0 24 24"><path d="M12 3.5C8.5 8.2 6 11.4 6 14.5a6 6 0 0 0 12 0c0-3.1-2.5-6.3-6-11Z"/><circle cx="10.2" cy="15.2" r="1.1" fill="currentColor" stroke="none"/><path d="M14 12.5a2.6 2.6 0 0 1 1 2.4" stroke-width="1.8"/></symbol>
+<symbol id="make" viewBox="0 0 24 24"><path d="M12 3.5l1.6 4.8 4.9 1.6-4.9 1.6-1.6 4.8-1.6-4.8-4.9-1.6 4.9-1.6L12 3.5Z"/><path d="M18.5 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" stroke="#b34831" stroke-width="1.6"/></symbol>
+</svg>
+<main>
+<section id="play">
+<header>
+<button class="round" id="album" type="button"><svg><use href="#book"/></svg>图鉴</button>
+<div class="head-mid">
+<div id="count" aria-live="polite"></div>
+<div class="title-row"><h1 id="title"></h1><span id="tag" hidden></span></div>
+</div>
+<button class="round" id="buzz" type="button" title="轻点切换震动，长按调整手感" aria-pressed="true"><svg><use href="#phone"/></svg>震动</button>
+</header>
+<div id="board">
+<canvas id="surface" width="864" height="864" aria-label="按住食物，单指揉捏或双指拉伸" role="application" tabindex="0"></canvas>
+<canvas id="touch" width="864" height="864"></canvas>
+</div>
+<div id="guide">
+<div id="hint" aria-live="polite"></div>
+<div id="pulse" hidden><b>震动节奏</b><canvas width="412" height="56" id="beat"></canvas></div>
+</div>
+<button id="moreToggle" type="button" aria-expanded="false" aria-controls="tools"><span class="more-dots" aria-hidden="true">···</span>更多玩法</button>
+<div id="toppingBar" hidden aria-label="小料罐选择">
+<div id="toppingChoices" class="top-row" role="group" aria-label="选择小料"></div>
+<div class="top-actions">
+<button id="shakeOnce" type="button">摇一摇撒一勺</button>
+<button id="clearTop" type="button">清空小料</button>
+<button id="finishTop" type="button" class="primary">撒好了·开始捏</button>
+</div>
+</div>
+<div id="tools" role="toolbar" aria-label="更多捏捏工具" hidden>
+<button id="bagBtn" type="button"><svg><use href="#bag"/></svg><span>拆袋</span></button>
+<button id="dualBtn" type="button" aria-pressed="false"><svg><use href="#dual"/></svg><span>双指</span></button>
+<button id="topBtn" type="button" aria-pressed="false"><svg><use href="#shaker"/></svg><span>加小料</span></button>
+<button id="diyBtn" type="button"><svg><use href="#diy"/></svg><span>调馅</span></button>
+<button id="makeBtn" type="button"><svg><use href="#make"/></svg><span>DIY</span></button>
+<button id="toolsCollapse" type="button">收起</button>
+</div>
+<footer>
+<button id="reset" type="button"><svg><use href="#undo"/></svg>重捏</button>
+<button id="next" type="button">下一个<svg><use href="#go"/></svg></button>
+</footer>
+</section>
+<section id="shelf" hidden>
+<div class="bar"><button id="back" class="round" type="button" aria-label="返回"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><h2>捏捏图鉴</h2><b id="score"></b></div>
+<nav id="seriesNav" aria-label="图鉴系列"></nav>
+<div class="shelf-tools" id="shelfTools">
+<input id="shelfSearch" type="search" placeholder="搜200款名称或标签（夜光/雪糕）" aria-label="搜索捏捏乐">
+<button id="randomBtn" type="button">随机一款</button>
+</div>
+<div id="cards"></div>
+</section>
+</main>
+<dialog id="settings" tabindex="-1">
+<h2>手感 · 调馅</h2>
+<div class="diy-section">
+<div class="opt-head">调馅配色</div>
+<div class="diy-color-row">
+<div id="fills" class="swatches" role="group" aria-label="调馅颜色"></div>
+<label class="color-pick"><span>自选</span><input id="innerColor" type="color" value="#f4a21d"></label>
+</div>
+<div class="diy-action-row">
+<button id="swirlBtn" class="diy-swirl" type="button">挤入混色</button>
+<button id="innerReset" class="diy-reset" type="button">恢复原馅</button>
+</div>
+<div class="opt-line compact"><span>史莱姆稠度</span><div id="viscosity" class="seg" role="group" aria-label="史莱姆稠度"></div></div>
+</div>
+<div class="opt-line"><span>震动</span><div id="strengths" class="seg" role="group" aria-label="震动强度"></div></div>
+<div id="sound" class="opt-line" role="group" aria-label="揉捏音效"><span>音效</span><div id="soundBtns" class="seg"></div></div>
+<div class="opt-block"><div class="opt-head">换线</div><div id="threads" class="chips" role="group" aria-label="封口线样式"></div></div>
+<div class="opt-block"><div class="opt-head">气泡</div><div id="bubbles" class="seg" role="group" aria-label="气泡强度"></div></div>
+<p id="support"></p>
+<button id="done" type="button">完成</button>
+</dialog>
+<dialog id="diyStudio" tabindex="-1">
+<div class="studio-head">
+<h2>DIY 自己的史莱姆</h2>
+<button id="studioClose" class="studio-x" type="button" aria-label="关闭">×</button>
+</div>
+<div class="studio-preview-wrap" id="studioPreviewWrap">
+<canvas id="diyPreview" width="320" height="320" aria-label="自制史莱姆预览"></canvas>
+</div>
+<div class="studio-name-row">
+<label class="opt-head" for="diyName">起个名字</label>
+<input id="diyName" type="text" maxlength="10" placeholder="例如：草莓脆皮泥">
+</div>
+<div class="diy-section">
+<div class="opt-head">造型</div>
+<div id="studioShapes" class="chips" role="group" aria-label="造型"></div>
+</div>
+<div class="diy-section">
+<div class="opt-head">外层脆皮</div>
+<div class="diy-upload-row">
+<button id="studioShellPick" class="diy-btn" type="button">导入脆皮图片</button>
+<input id="studioShellFile" type="file" accept="image/*" hidden>
+<img id="studioShellPrev" class="diy-prev" alt="脆皮预览" hidden>
+<button id="studioShellClear" class="diy-reset" type="button">清除图片</button>
+</div>
+<div class="diy-color-row">
+<div id="studioShellSwatches" class="swatches" role="group" aria-label="脆皮色卡"></div>
+<label class="color-pick"><span>自选</span><input id="studioShellColor" type="color" value="#f49bb2"></label>
+</div>
+<div class="opt-line compact"><span>质感</span><div id="studioShellStyles" class="seg" role="group" aria-label="脆皮质感"></div></div>
+</div>
+<div class="diy-section">
+<div class="opt-head">内部史莱姆</div>
+<div class="diy-upload-row">
+<button id="studioInnerPick" class="diy-btn" type="button">导入内芯图片</button>
+<input id="studioInnerFile" type="file" accept="image/*" hidden>
+<img id="studioInnerPrev" class="diy-prev" alt="内芯预览" hidden>
+<button id="studioInnerClear" class="diy-reset" type="button">清除图片</button>
+</div>
+<div class="diy-color-row">
+<span class="mini-lbl">主色</span>
+<div id="studioFillSwatches" class="swatches" role="group" aria-label="内芯主色"></div>
+<label class="color-pick"><span>自选</span><input id="studioFillColor" type="color" value="#ffe08a"></label>
+</div>
+<div class="diy-color-row sub-row">
+<span class="mini-lbl">辅色</span>
+<div id="studioFill2Swatches" class="swatches" role="group" aria-label="内芯辅色"></div>
+<label class="color-pick"><span>自选</span><input id="studioFill2Color" type="color" value="#f47b96"></label>
+</div>
+<div class="opt-line compact"><span>稠度</span><div id="studioViscosity" class="seg" role="group" aria-label="史莱姆稠度"></div></div>
+</div>
+<div class="diy-section">
+<div class="opt-head">包装与特效</div>
+<div class="studio-toggles">
+<button id="studioBagToggle" class="chip-btn" type="button" aria-pressed="false">套袋</button>
+<button id="studioDarkToggle" class="chip-btn" type="button" aria-pressed="false">夜光</button>
+<button id="studioSparkToggle" class="chip-btn" type="button" aria-pressed="true">星闪</button>
+</div>
+<div class="opt-block compact-block"><div class="opt-head">换线</div><div id="studioThreads" class="chips" role="group" aria-label="封口线"></div></div>
+<div class="opt-line compact"><span>气泡</span><div id="studioBubbles" class="seg" role="group" aria-label="气泡强度"></div></div>
+</div>
+<div class="studio-foot">
+<button id="studioCancel" class="studio-cancel" type="button">取消</button>
+<button id="studioSave" class="studio-save" type="button">做好了 · 开捏</button>
+</div>
+</dialog>
+<output hidden id="toast"></output>
+<script>
+(function () {
+  var nativeBridge = window.NienieNative;
+  if (nativeBridge && typeof nativeBridge.vibrate === 'function') {
+    try {
+      Object.defineProperty(navigator, 'vibrate', {
+        configurable: true,
+        value: function (pattern) {
+          try { nativeBridge.vibrate(JSON.stringify(pattern == null ? 0 : pattern)); } catch (_) {}
+          return true;
+        }
+      });
+    } catch (_) {}
+  }
+})();
+</script>
+<script>
+/* game */
+</script>
+<script>
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.NienieNative) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  });
+}
+</script>
+</body></html>

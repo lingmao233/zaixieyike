@@ -1,0 +1,2 @@
+68f77478bbd8ebe43bb856535f8feda77131c4cb64c64671f48121d0f87485e6  zaixieyike-android-v1.0.0.apk
+34f4a31ef3fc1a60ad4aac1e3eb43d48c9bbc36144f67768f869036aadd83c3c  zaixieyike-source-v1.0.0.zip

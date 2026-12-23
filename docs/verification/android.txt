@@ -1,0 +1,64 @@
+再捏一颗 · Android APK 校验记录
+日期：2026-12-22（Asia/Shanghai；v2 音频/反馈更新后重建）
+产物：release/zaixieyike-android-v1.0.0.apk
+
+一、产物与签名
+- 大小：2,307,470 bytes
+- SHA-256：68f77478bbd8ebe43bb856535f8feda77131c4cb64c64671f48121d0f87485e6
+- Package：com.lingmao.zaixieyike
+- versionCode / versionName：1 / 1.0.0
+- minSdkVersion：26（Android 8.0）；targetSdkVersion：34（Android 14）；compileSdk：34
+- 签名：本地自签名 release key，CN=EDY, OU=Personal, O=Nienie
+  - apksigner verify：Verifies
+  - APK Signature Scheme v2：true；v3：true；v1：false（API 24+ 由 v2/v3 覆盖）
+  - 证书 SHA-256：d8a4c79a00900a5dcc267e5f774ecf162132b8d7bfc9a9a796347712debf73d0
+- zipalign -c -p 4：exit 0，Verification succesful
+- APK zip integrity：OK；20 个条目，无重名；包含 classes.dex / AndroidManifest.xml / assets/www/*
+
+二、权限与离线设计
+- 唯一申请权限：android.permission.VIBRATE
+- 无 INTERNET、无存储、无位置、无相机、无账号权限（AndroidManifest 原始内容中
+  "android.permission.INTERNET" 不存在，aapt dump permissions 只列 VIBRATE）
+- 页面与资源全部内嵌 APK，约 2.74MB（含 v2 的 74 段音频）：
+  - assets/www/index.html = dist/index.html（逐字节相同；2,738,437 bytes；
+    SHA-256 0e02b94d0739e29aa24803247dcb89d5359643861512f8967334f26af9146c1b）
+  - 同一套代码由在线 PWA 实测通过（见 docs/verification/web.txt / audio.txt）
+- WebView 通过 shouldInterceptRequest 从 assets/www 提供本地 "https://nienie.local/" 虚拟源，
+  因此 localStorage / Canvas / WebAudio 都在安全源下运行，且不依赖网络；不设置 file:// 访问权限。
+- 原生层：
+  - AndroidManifest 设置 portrait、hardwareAccelerated=true、largeHeap=true、usesCleartextTraffic=false、
+    enableOnBackInvokedCallback=false；
+  - 状态栏/导航栏使用奶油色；窗口保持常亮；屏幕方向锁定竖屏；
+  - addJavascriptInterface("NienieNative")：navigator.vibrate → VibrationEffect（one-shot/waveform），
+    已用浏览器 mock 验证 8 次震动回调、onBack 钩子（关闭图鉴/对话框/收起工具）、返回 false 时双击退出；
+  - 原生 Back 通过 evaluateJavascript 调用 window.__nienieBack；DIALOG / 图鉴 / 工具可逐层关闭；
+  - WebChromeClient.onShowFileChooser 支持 DIY 导入图片；
+  - onPause/onResume 调用 __nieniePause/__nienieResume，避免后台残留音效；
+  - onSaveInstanceState -> restoreState；restoreState 返回 null 时回退到首页 URL。
+- APK 与 Web 共用 v2 音频修复代码：iOS audioSession 仅作用于 Safari，Android WebView 不受影响；
+  Android 仍走 navigator.vibrate 的 VIBRATE 马达 + 新 crisp/squishy 音效层与视觉冲击。
+
+三、静态检查
+- aapt2 dump xmltree AndroidManifest.xml：package、min/targetSdk、VIBRATE、label/icon、portrait、
+  hardwareAccelerated、usesCleartextTraffic、enableOnBackInvokedCallback 等与源码一致。
+- dexdump：包含 com.lingmao.zaixieyike.MainActivity、$NativeBridge、R。
+- assets/www/index.html 与 dist/index.html SHA-256 完全相同。
+- 音频：74 段（72 段原录音峰值归一 + Seedance 任务 #42/#43 的 crisp/squishy 各 2 个 A/B 变体）；
+  原始录音备份在 zaixieyike/audio-original/，生成原稿在 zaixieyike/sounds-source/，
+  scripts/prepare_audio.py 可重建。build_web.mjs 校验全部 74 段 WAV 与新增音频键。
+- 签名验证、zipalign、zip 完整性均通过。
+
+四、运行期验证边界（重要）
+- 在线版/PWA 已用 Playwright + 桌面 Chrome 的 Android 13 设备模拟完成全流程测试：
+  首屏 01/24、4 个原版分类、名称校正、扩展图鉴 200 款、拖拽破壳与提示切换、图鉴存档、
+  调馅对话框、重载记忆、断网重载、原生桥 mock（震动/返回）等全部通过；无 console error，
+  无第三方请求。详见 docs/verification/web.txt。
+- 2026-12-22 v2 音频修复：带 audioSession 的 iPhone UA Chromium 实测首触 AudioContext running、
+  audioSession=playback、crisp/squishy/shell/yolk 预载、拖拽时 crisp+shell 实际播放；
+  震动关闭后视觉涟漪仍触发；WebKit/iPhone 13 配置下触摸页面无报错（Windows 版 WebKit 无 AudioContext）。
+  真 iPhone 上的实际听感仍待用户确认；iOS 16.4+ 已走 playback 忽略静音键，旧 iOS 需关闭侧边静音。
+- 本机 Android 13 模拟器（API 33 default x86_64，Android Emulator 37.4.4，WHPX 报告 operational）
+  在启动后 guest 未继续执行、adb 一直 offline；尝试了 headless/GUI、WHPX/TCG、wipe-data，
+  均未能在本机完成模拟器安装与 APK 点开测试。因此 APK 尚无“已在 Android 设备上实际启动”的证据。
+- 需要用户在 Android 13 新手机上安装确认。如果 APK 打开出现白屏、闪退或权限弹窗，请把现象/截图发回，
+  优先检查 WebView 版本与 logcat；本机代码与资源路径均已静态核对。

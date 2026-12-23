@@ -1,0 +1,840 @@
+const paper=$('wood'),board=$('surface'),ctx=board.getContext('2d'),overlay=$('touch').getContext('2d'),meter=$('beat').getContext('2d');
+ctx.scale(2,2);overlay.scale(2,2);meter.scale(2,2);
+let lastDark=null,woodCache=null,darkWoodCache=null,woodSize='',touchDirty=true,beatDirty=true;
+function isDarkItem(n){return typeof darkItems!=='undefined'&&darkItems.has(n)}
+function getWave2Order(){return typeof wave2Order!=='undefined'?wave2Order:Array.from({length:Math.min(18,Math.max(0,items.length-24))},(_,i)=>24+i)}
+function getFullOrder(){
+ const w2=getWave2Order();
+ const extra=Array.from({length:Math.max(0,items.length-42)},(_,i)=>42+i);
+ return [...w2,...extra,...Array.from({length:24},(_,i)=>i)]
+}
+const CLASSIC_KEYS=new Set(['crispy','creamy','fruity','mix']);
+const CLASSIC_IDS=Array.from({length:24},(_,i)=>i);
+function getBrowseOrder(){
+ return index<24?CLASSIC_IDS:Array.from({length:Math.max(0,items.length-24)},(_,i)=>i+24)
+}
+function seriesList(){
+ if(typeof CATALOG_SERIES!=='undefined'&&Array.isArray(CATALOG_SERIES))return CATALOG_SERIES;
+ return [
+  {key:'all',label:'全部',ids:()=>Array.from({length:items.length},(_,i)=>i)},
+  {key:'diy',label:'我的DIY',ids:()=>[]},
+  {key:'second',label:'第二弹',ids:()=>getWave2Order()},
+  {key:'crispy',label:'脆皮',ids:()=>[0,1,2,3,4,5]},
+  {key:'creamy',label:'奶糯',ids:()=>[6,7,8,9,10,11]},
+  {key:'fruity',label:'果香',ids:()=>[12,13,14,15,16,17]},
+  {key:'mix',label:'混搭',ids:()=>[18,19,20,21,22,23]}
+ ]
+}
+function resolveIds(entry){return entry?(typeof entry.ids==='function'?entry.ids():entry.ids)||[]:[]}
+function getItemSeries(id){
+ if(typeof getSeriesForItem==='function'){const s=getSeriesForItem(id);if(s)return s}
+ const list=seriesList();
+ if(id>=24&&id<42)return list.find(s=>s.key==='second')||list[0];
+ if(id<24){const k=['crispy','creamy','fruity','mix'][floor(id/6)];return list.find(s=>s.key===k)||list[0]}
+ return list[0]
+}
+function background(force=false){
+ let dark=isDarkItem(index);
+ let k=min(.85,640/max(1,innerWidth),960/max(1,innerHeight));
+ let w=Math.max(1,Math.round(innerWidth*k)),h=Math.max(1,Math.round(innerHeight*k));
+ let key=w+'x'+h;
+ if(!force&&lastDark===dark&&woodSize===key&&paper.width===w&&paper.height===h)return;
+ lastDark=dark;
+ if(woodSize!==key){woodSize=key;woodCache=null;darkWoodCache=null}
+ if(paper.width!==w||paper.height!==h){paper.width=w;paper.height=h}
+ let buf=dark?darkWoodCache:woodCache;
+ if(!buf){
+  buf=makeCanvas();buf.width=w;buf.height=h;
+  (dark&&typeof darkWood==='function'?darkWood:wood)({el:buf,c:buf.getContext('2d')});
+  if(dark)darkWoodCache=buf;else woodCache=buf
+ }
+ const pc=paper.getContext('2d');
+ pc.save();pc.setTransform(1,0,0,1,0,0);pc.drawImage(buf,0,0);pc.restore();
+ let meta=document.querySelector('meta[name="theme-color"]');
+ if(meta)meta.content=dark?'#141928':'#e5c3a1'
+}
+let resizeTimer,toastTimer;
+window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>background(true),160)});
+function playing(){return !$('play').hidden&&!document.hidden}
+function redraw(now){
+ ctx.clearRect(0,0,S,S);
+ const touchEmpty=typeof isTouchLayerEmpty==='function'&&isTouchLayerEmpty(now);
+ if(!touchEmpty){overlay.clearRect(0,0,S,S);touchDirty=true}
+ else if(touchDirty){overlay.clearRect(0,0,S,S);touchDirty=false}
+ render(ctx,overlay,now);
+ updateBagBtn();
+ if(index>=24){
+  const hasBeat=typeof beatLog!=='undefined'&&beatLog.length>0;
+  let fresh=false;
+  if(hasBeat){for(let i=beatLog.length-1;i>=0;i--){if(now-beatLog[i][0]<1100){fresh=true;break}}}
+  if(fresh){meter.clearRect(0,0,206,28);beat(meter,103,14,now);beatDirty=true}
+  else if(beatDirty){meter.clearRect(0,0,206,28);beatDirty=false}
+ }
+}
+let lastBagUi='';
+function updateBagBtn(){
+ const bagged=typeof isBagged==='function'?isBagged():(index!==26);
+ const highlight=typeof unbaggable!=='undefined'&&unbaggable.has(index)&&bagged;
+ const key=bagged+':'+highlight;
+ if(lastBagUi===key)return;
+ lastBagUi=key;
+ const btn=$('bagBtn'),label=btn.querySelector('span');
+ if(label)label.textContent=bagged?'拆袋':'套袋';
+ btn.classList.toggle('highlight',highlight)
+}
+function refresh(){
+ let extra=index>=24,dark=isDarkItem(index),w2=getWave2Order();
+ document.body.classList.toggle('dark',dark);
+ $('play').classList.toggle('dark',dark);
+ $('play').classList.toggle('extra',extra);
+ background();
+ const title=items[index][0],h1=$('title');
+ h1.textContent=title;
+ h1.classList.toggle('long',title.length===6);
+ h1.classList.toggle('xlong',title.length>=7);
+ const tagText=extra&&typeof wave2Tags!=='undefined'?wave2Tags[index]:'';
+ $('tag').textContent=tagText||'';
+ $('tag').hidden=!tagText;
+ if(index>=42){
+  const s=getItemSeries(index),sids=resolveIds(s),pos=sids.indexOf(index)+1;
+  $('count').innerHTML='再捏一颗 <i>'+s.label+'</i> <small>'+String(pos||1).padStart(2,'0')+' / '+(sids.length||1)+'</small>'
+ }else if(extra){
+  const pos=w2.indexOf(index);
+  const num=pos>=0?pos+1:index-23;
+  $('count').innerHTML='再捏一颗 <i>第二弹</i> <small>'+String(num).padStart(2,'0')+' / '+w2.length+'</small>'
+ }else{
+  $('count').textContent=String(index+1).padStart(2,'0')+' / 24'
+ }
+ $('pulse').hidden=!extra;
+ touchDirty=true;beatDirty=true;
+ updateBagBtn();
+ redraw(Date.now());wake()
+}
+function showHint(s){$('hint').textContent=s}
+function notify(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,1900)}
+let dualMode=false,toppingOpen=false,shakerDown=false;
+const mirrored=new Set();
+function isShaking(){return toppingOpen&&typeof activeTopping!=='undefined'&&!!activeTopping}
+function coords(e){
+ let box=board.getBoundingClientRect();
+ return [(e.clientX-box.left)*S/box.width,(e.clientY-box.top)*S/box.height,e.pressure||.5]
+}
+function sendPointer(fn,id,x,y,pressure){fn(id,x,y,pressure)}
+board.onpointerdown=e=>{
+ if(isShaking()){
+  if(e.button!==0)return;
+  e.preventDefault();
+  shakerDown=true;
+  try{board.setPointerCapture(e.pointerId)}catch(_){}
+  const [x,y]=coords(e);
+  if(typeof moveShaker==='function')moveShaker(x,y,true);
+  wake();return
+ }
+ if(e.button!==0&&e.button!==2)return;
+ e.preventDefault();
+ if(typeof touchHapticPulse==='function'&&(typeof activeTopping==='undefined'||!activeTopping))touchHapticPulse(.32);
+ try{board.setPointerCapture(e.pointerId)}catch(_){}
+ const [x,y,p]=coords(e);
+ sendPointer(press,e.pointerId,x,y,p);
+ if(dualMode||e.shiftKey||e.button===2){
+  mirrored.add(e.pointerId);
+  sendPointer(press,-e.pointerId-10,S-x,S-y,p)
+ }
+};
+board.onpointermove=e=>{
+ const [x,y,p]=coords(e);
+ if(isShaking()){
+  if(typeof moveShaker==='function')moveShaker(x,y,shakerDown||(e.buttons&1)===1);
+  wake();return
+ }
+ if(fingers.has(e.pointerId))sendPointer(move,e.pointerId,x,y,p);
+ if(mirrored.has(e.pointerId)&&fingers.has(-e.pointerId-10))sendPointer(move,-e.pointerId-10,S-x,S-y,p)
+};
+function endPointer(e,cancel=false){
+ const [x,y,p]=coords(e);
+ if(isShaking()){
+  shakerDown=false;
+  if(typeof moveShaker==='function')moveShaker(x,y,false);
+  wake();return
+ }
+ if(!cancel&&fingers.has(e.pointerId))sendPointer(move,e.pointerId,x,y,p);
+ if(fingers.has(e.pointerId))lift(e.pointerId,cancel);
+ if(mirrored.has(e.pointerId)){
+  const mid=-e.pointerId-10;
+  if(!cancel&&fingers.has(mid))sendPointer(move,mid,S-x,S-y,p);
+  if(fingers.has(mid))lift(mid,cancel);
+  mirrored.delete(e.pointerId)
+ }
+}
+board.onpointerup=e=>endPointer(e,false);
+board.onpointercancel=board.onlostpointercapture=e=>endPointer(e,true);
+board.onpointerleave=e=>{if(isShaking()&&!shakerDown&&!(e.buttons&1)&&typeof moveShaker==='function')moveShaker(coords(e)[0],coords(e)[1],false)};
+board.oncontextmenu=e=>e.preventDefault();
+board.onkeydown=e=>{if(e.code==='Space'&&!e.repeat&&!isShaking()){e.preventDefault();press(-1,216,216)}};
+board.onkeyup=e=>{if(e.code==='Space')lift(-1)};
+window.addEventListener('blur',()=>{shakerDown=false;mirrored.clear();if(isShaking()&&typeof moveShaker==='function')moveShaker(320,96,false);cancelAll();wake()});
+document.addEventListener('visibilitychange',()=>{shakerDown=false;mirrored.clear();if(isShaking()&&typeof moveShaker==='function')moveShaker(320,96,false);cancelAll();if(playing())wake()});
+const toppingList=typeof TOPPING_TYPES!=='undefined'?TOPPING_TYPES:[
+ {id:'sesame',name:'黑白芝麻',color:'#2a211b',accent:'#f4e3be'},
+ {id:'popboba',name:'爆汁爆珠',color:'#ff7a29',accent:'#ffe29a'},
+ {id:'tapioca',name:'黑糖珍珠',color:'#381e12',accent:'#9b5e34'},
+ {id:'crumble',name:'脆粉块',color:'#d98b2b',accent:'#fff0bd'},
+ {id:'glitter',name:'星闪亮片',color:'#a88bff',accent:'#7ef5ff'},
+ {id:'seasalt',name:'海盐碎冰',color:'#8ddff7',accent:'#ffffff'}
+];
+const toppingBtns=toppingList.map(item=>{
+ let b=document.createElement('button');b.type='button';b.className='top-pill';
+ let dot=document.createElement('span');dot.className='top-dot';
+ dot.style.background='radial-gradient(circle at 35% 30%,'+(item.accent||'#fff')+','+item.color+')';
+ b.append(dot,item.name);
+ b.onclick=()=>{
+  toppingOpen=true;
+  if(typeof setActiveTopping==='function')setActiveTopping(item.id);
+  syncTopUi();redraw(Date.now());wake();
+  notify('移动罐子撒上'+item.name)
+ };
+ $('toppingChoices').append(b);return [item.id,b]
+});
+function syncTopUi(){
+ $('toppingBar').hidden=!toppingOpen;
+ $('play').classList.toggle('topping-open',toppingOpen);
+ $('topBtn').setAttribute('aria-pressed',String(toppingOpen));
+ const cur=typeof activeTopping!=='undefined'?activeTopping:null;
+ for(let [id,b] of toppingBtns){const on=toppingOpen&&cur===id;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+}
+function closeToppings(silent=false){
+ shakerDown=false;
+ if(!toppingOpen&&(typeof activeTopping==='undefined'||!activeTopping))return;
+ toppingOpen=false;
+ if(typeof setActiveTopping==='function')setActiveTopping(null);
+ syncTopUi();
+ if(!silent){redraw(Date.now());wake()}
+}
+$('topBtn').onclick=()=>{
+ if(toppingOpen){closeToppings();return}
+ if(dualMode){dualMode=false;$('dualBtn').setAttribute('aria-pressed','false')}
+ mirrCancel();
+ toppingOpen=true;
+ const first=(typeof activeTopping!=='undefined'&&activeTopping)||toppingList[0].id;
+ if(typeof setActiveTopping==='function')setActiveTopping(first);
+ syncTopUi();redraw(Date.now());wake();
+ notify('按住移动小料罐即可倾倒')
+};
+$('shakeOnce').onclick=()=>{
+ const id=(typeof activeTopping!=='undefined'&&activeTopping)||toppingList[0].id;
+ if(typeof sprinkleBurst==='function')sprinkleBurst(id,216,200,16);
+ redraw(Date.now());wake()
+};
+$('clearTop').onclick=()=>{
+ if(typeof clearToppings==='function')clearToppings();
+ redraw(Date.now());wake();notify('已清空小料')
+};
+$('finishTop').onclick=()=>{closeToppings();notify('撒好啦，快捏开试试')};
+function mirrCancel(){mirrored.clear();cancelAll()}
+function choose(n){
+ n=((n%items.length)+items.length)%items.length;
+ closeToppings(true);
+ write('last',n);
+ startGame(n);prime();sfx('down',.4);buzz(.32);
+ $('board').animate?.([{opacity:.65,scale:'.94'},{opacity:1,scale:'1'}],{duration:210})
+}
+function nextItem(){
+ const order=getBrowseOrder(),pos=order.indexOf(index);
+ if(pos<0){choose(order[0]);return}
+ choose(order[(pos+1)%order.length])
+}
+function prevItem(){
+ const order=getBrowseOrder(),pos=order.indexOf(index);
+ if(pos<0){choose(order[0]);return}
+ choose(order[(pos-1+order.length)%order.length])
+}
+$('next').onclick=nextItem;
+$('reset').onclick=()=>choose(index);
+function setToolsOpen(open){
+ closeToppings(true);
+ $('tools').hidden=!open;
+ $('moreToggle').hidden=open;
+ $('moreToggle').setAttribute('aria-expanded',String(open));
+ $('play').classList.toggle('tools-open',open);
+ wake()
+}
+$('moreToggle').onclick=()=>setToolsOpen(true);
+$('toolsCollapse').onclick=()=>setToolsOpen(false);
+$('bagBtn').onclick=()=>{
+ if(typeof toggleBag==='function'){
+  const wasBagged=isBagged();
+  toggleBag();
+  updateBagBtn();
+  redraw(Date.now());wake();
+  notify(wasBagged?'已拆袋':'已套袋')
+ }
+};
+$('dualBtn').onclick=()=>{
+ if(toppingOpen)closeToppings(true);
+ dualMode=!dualMode;
+ $('dualBtn').setAttribute('aria-pressed',String(dualMode));
+ notify(dualMode?'双指模式已开启 · 单指可镜像拉捏':'双指模式已关闭')
+};
+$('diyBtn').onclick=()=>settings();
+$('makeBtn').onclick=()=>openStudio();
+let longTimer,held=false;
+function showLevel(){
+ $('buzz').setAttribute('aria-pressed',String(!!level));
+ [...$('strengths').children].forEach((b,i)=>{b.classList.toggle('active',level===i);b.setAttribute('aria-pressed',String(level===i))})
+}
+function setLevel(i){level=i;failed=false;write('level',level);stopFeedback();showLevel();buzz(.68);wake()}
+$('buzz').onpointerdown=()=>{held=false;longTimer=setTimeout(()=>{held=true;settings()},480)};
+$('buzz').onpointerup=$('buzz').onpointercancel=$('buzz').onpointerleave=()=>clearTimeout(longTimer);
+$('buzz').oncontextmenu=e=>e.preventDefault();
+$('buzz').onclick=()=>{
+ if(held){held=false;return}
+ setLevel(level?0:2);
+ notify(level?(typeof getHapticStatusText==='function'?getHapticStatusText():'通用体感震动已开启'):'震动已关闭 · 长按调整手感')
+};
+
+/* Shared Options */
+const fillOptions=[
+ ['原味','','conic-gradient(#f5e6c8,#e8c59e,#f7efe0,#d7b28c,#f5e6c8)'],
+ ['蛋黄','f4a21d','#f4a21d'],
+ ['草莓','f47b96','#f47b96'],
+ ['芋泥','a984d9','#a984d9'],
+ ['抹茶','6dc79a','#6dc79a'],
+ ['焦糖','d8853a','#d8853a'],
+ ['星空','6ee7f7','linear-gradient(135deg,#2a2159,#6d55b8,#6ee7f7)']
+];
+const shellColorPresets=[
+ ['草莓粉','f49bb2','#f49bb2'],
+ ['奶白','f5ede0','#f5ede0'],
+ ['薄荷青','8dd7c7','#8dd7c7'],
+ ['焦糖金','d99546','#d99546'],
+ ['香芋紫','b89be6','#b89be6'],
+ ['暗夜黑','3d3740','#3d3740']
+];
+const fill2Presets=[
+ ['无','','conic-gradient(#e7e1d6,#d1c7b8,#f3eee5,#d1c7b8)'],
+ ['草莓','f47b96','#f47b96'],
+ ['蛋黄','f4a21d','#f4a21d'],
+ ['抹茶','6dc79a','#6dc79a'],
+ ['芋泥','a984d9','#a984d9'],
+ ['星空','6ee7f7','linear-gradient(135deg,#2a2159,#6d55b8,#6ee7f7)']
+];
+const viscosityOptions=[['稀流心',0],['丝滑稠',1],['厚拉丝',2]];
+const threadOptions=[
+ ['无','none','transparent'],
+ ['红白','red-white','repeating-linear-gradient(135deg,#b83a28 0 4px,#fff7e8 4px 8px)'],
+ ['麻绳','caramel','linear-gradient(90deg,#a46a35,#d8a878,#a46a35)'],
+ ['粉线','pink','linear-gradient(90deg,#e88ca5,#ffd4df,#e88ca5)'],
+ ['薄荷','mint','linear-gradient(90deg,#4fb39b,#c4f2e6,#4fb39b)'],
+ ['金线','gold','linear-gradient(90deg,#c9972c,#ffe99f,#c9972c)']
+];
+const bubbleOptions=[['关',0],['微泡',1],['爆气',2]];
+
+/* Clean 调馅 & 手感 Dialog (NO shell DIY / NO image upload) */
+const fillBtns=fillOptions.map(([name,hex,swatch])=>{
+ let b=document.createElement('button');b.type='button';b.className='swatch-btn';
+ let dot=document.createElement('span');dot.className='swatch-dot';dot.style.background=swatch;
+ b.append(dot,name);
+ b.onclick=()=>{applyDiy({fillHex:hex});write('fillHex',hex);showDiy();notify('已换馅 · '+name)};
+ $('fills').append(b);return [hex,b]
+});
+const viscosityBtns=viscosityOptions.map(([name,val])=>{
+ let b=document.createElement('button');b.type='button';b.textContent=name;
+ b.onclick=()=>{applyDiy({viscosity:val});write('viscosity',val);showDiy();notify('史莱姆稠度 · '+name)};
+ $('viscosity').append(b);return [val,b]
+});
+const threadBtns=threadOptions.map(([name,val,bg])=>{
+ let b=document.createElement('button');b.type='button';b.className='chip-btn';
+ if(val!=='none'){let line=document.createElement('span');line.className='chip-line';line.style.background=bg;b.append(line)}
+ b.append(name);
+ b.onclick=()=>{applyDiy({thread:val});write('thread',val);showDiy();notify('封口线 · '+name)};
+ $('threads').append(b);return [val,b]
+});
+const bubbleBtns=bubbleOptions.map(([name,val])=>{
+ let b=document.createElement('button');b.type='button';b.textContent=name;
+ b.onclick=()=>{applyDiy({bubbles:val});write('bubbles',val);showDiy()};
+ $('bubbles').append(b);return [val,b]
+});
+$('swirlBtn').onclick=()=>{
+ const raw=(typeof diyState!=='undefined'&&diyState.fillHex)||$('innerColor').value||'';
+ const hex=raw.replace(/^#/,'');
+ if(typeof dropColorSwirl==='function')dropColorSwirl(hex);
+ redraw(Date.now());wake();
+ notify('已挤入一勺新颜色，去揉匀混色吧！')
+};
+$('innerReset').onclick=()=>{
+ applyDiy({fillHex:''});
+ write('fillHex','');showDiy();notify('已恢复原馅')
+};
+$('innerColor').oninput=e=>{
+ const hex=e.target.value.replace(/^#/,'').toLowerCase();
+ applyDiy({fillHex:hex});write('fillHex',hex);showDiy()
+};
+function applyDiy(patch){
+ if(typeof setDiy==='function'){setDiy(patch);redraw(Date.now());wake()}
+}
+function isHex6(s){return typeof s==='string'&&/^[0-9a-fA-F]{6}$/.test(s)}
+function showDiy(){
+ const st=typeof diyState!=='undefined'?diyState:{fillHex:'',viscosity:1,thread:'none',bubbles:0};
+ const fHex=(st.fillHex||'').toLowerCase(),vis=st.viscosity===0||st.viscosity===2?st.viscosity:1;
+ for(let [hex,b] of fillBtns){const on=fHex===hex;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [val,b] of viscosityBtns){const on=vis===val;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [val,b] of threadBtns){const on=(st.thread||'none')===val;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [val,b] of bubbleBtns){const on=(st.bubbles||0)===val;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ if(isHex6(fHex))$('innerColor').value='#'+fHex
+}
+function restoreDiy(){
+ const fillHex=read('fillHex'),visRaw=read('viscosity'),thread=read('thread'),bubblesRaw=read('bubbles');
+ const patch={viscosity:1};
+ if(fillHex!==undefined&&fillHex!==null&&(fillHex===''||isHex6(fillHex)))patch.fillHex=fillHex.toLowerCase();
+ if(visRaw!==undefined&&visRaw!==null&&visRaw!==''){const v=Number(visRaw);if([0,1,2].includes(v))patch.viscosity=v}
+ if(thread!==undefined&&thread!==null&&threadOptions.some(o=>o[1]===thread))patch.thread=thread;
+ if(bubblesRaw!==undefined&&bubblesRaw!==null&&bubblesRaw!==''){const b=Number(bubblesRaw);if([0,1,2].includes(b))patch.bubbles=b}
+ if(typeof diyState!=='undefined')Object.assign(diyState,patch);
+ showDiy()
+}
+function settings(){
+ showLevel();showSound();showDiy();
+ $('support').textContent=typeof getHapticStatusText==='function'?getHapticStatusText():'通用体感震动已开启（低频脉冲 + 画面微震）。';
+ $('settings').showModal();
+ try{$('settings').focus({preventScroll:true})}catch(_){$('settings').focus()}
+}
+const volumeButtons=soundChoices.map((name,i)=>{
+ let b=document.createElement('button');b.type='button';b.textContent=name;
+ b.onclick=()=>{setSound(i);showSound()};$('soundBtns').append(b);return b
+});
+function showSound(){
+ volumeButtons.forEach((button,i)=>{
+  button.classList.toggle('active',i===soundLevel);
+  button.setAttribute('aria-pressed',String(i===soundLevel))
+ })
+}
+$('done').onclick=()=>$('settings').close();
+for(let [i,name] of ['关','轻柔','标准','强烈'].entries()){
+ let b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>setLevel(i);$('strengths').append(b)
+}
+
+/* Standalone DIY 自己的史莱姆 Studio */
+let savedCustom=[];
+const studioState={
+ name:'',shapeKey:'round',shellHex:'f49bb2',shellStyle:'sugar',
+ fillHex:'ffe08a',fillHex2:'f47b96',viscosity:1,
+ bagged:false,thread:'none',bubbles:0,sparkles:true,dark:false,
+ shellImg:null,innerImg:null
+};
+const studioShapeOpts=[['圆卵','round'],['方砖','brick'],['甜甜圈','donut'],['爱心','heart'],['小熊','bear'],['水晶','crystal']];
+const studioStyleOpts=[['薄糖壳','sugar'],['酥脆饼','cookie'],['厚蜡壳','wax']];
+const studioFillPresets=fillOptions.filter(o=>o[1]!=='');
+const studioShapeBtns=studioShapeOpts.map(([label,key])=>{
+ let b=document.createElement('button');b.type='button';b.className='chip-btn';b.textContent=label;
+ b.onclick=()=>{studioState.shapeKey=key;syncStudioUi()};
+ $('studioShapes').append(b);return [key,b]
+});
+const studioStyleBtns=studioStyleOpts.map(([label,key])=>{
+ let b=document.createElement('button');b.type='button';b.textContent=label;
+ b.onclick=()=>{studioState.shellStyle=key;syncStudioUi()};
+ $('studioShellStyles').append(b);return [key,b]
+});
+const studioShellBtns=shellColorPresets.map(([label,hex,swatch])=>{
+ let b=document.createElement('button');b.type='button';b.className='swatch-btn';
+ let dot=document.createElement('span');dot.className='swatch-dot';dot.style.background=swatch;
+ b.append(dot,label);
+ b.onclick=()=>{studioState.shellHex=hex;syncStudioUi()};
+ $('studioShellSwatches').append(b);return [hex,b]
+});
+const studioFillBtns=studioFillPresets.map(([label,hex,swatch])=>{
+ let b=document.createElement('button');b.type='button';b.className='swatch-btn';
+ let dot=document.createElement('span');dot.className='swatch-dot';dot.style.background=swatch;
+ b.append(dot,label);
+ b.onclick=()=>{studioState.fillHex=hex;syncStudioUi()};
+ $('studioFillSwatches').append(b);return [hex,b]
+});
+const studioFill2Btns=fill2Presets.map(([label,hex,swatch])=>{
+ let b=document.createElement('button');b.type='button';b.className='swatch-btn';
+ let dot=document.createElement('span');dot.className='swatch-dot';dot.style.background=swatch;
+ b.append(dot,label);
+ b.onclick=()=>{studioState.fillHex2=hex;syncStudioUi()};
+ $('studioFill2Swatches').append(b);return [hex,b]
+});
+const studioVisBtns=viscosityOptions.map(([label,val])=>{
+ let b=document.createElement('button');b.type='button';b.textContent=label;
+ b.onclick=()=>{studioState.viscosity=val;syncStudioUi()};
+ $('studioViscosity').append(b);return [val,b]
+});
+const studioThreadBtns=threadOptions.map(([label,val,bg])=>{
+ let b=document.createElement('button');b.type='button';b.className='chip-btn';
+ if(val!=='none'){let line=document.createElement('span');line.className='chip-line';line.style.background=bg;b.append(line)}
+ b.append(label);
+ b.onclick=()=>{studioState.thread=val;syncStudioUi()};
+ $('studioThreads').append(b);return [val,b]
+});
+const studioBubbleBtns=bubbleOptions.map(([label,val])=>{
+ let b=document.createElement('button');b.type='button';b.textContent=label;
+ b.onclick=()=>{studioState.bubbles=val;syncStudioUi()};
+ $('studioBubbles').append(b);return [val,b]
+});
+function drawStudioPreview(){
+ const cv=$('diyPreview');
+ $('studioPreviewWrap').classList.toggle('is-dark',studioState.dark);
+ if(typeof renderCustomPreview==='function'){
+  try{renderCustomPreview(cv,studioState);return}catch(_){}
+ }
+ const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);
+ c.fillStyle='#'+(studioState.shellHex||'f49bb2');
+ c.beginPath();c.arc(cv.width/2,cv.height/2,cv.width*.34,0,TAU);c.fill()
+}
+function syncStudioUi(){
+ $('diyName').value=studioState.name;
+ for(let [k,b] of studioShapeBtns){const on=studioState.shapeKey===k;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [k,b] of studioStyleBtns){const on=studioState.shellStyle===k;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [h,b] of studioShellBtns){const on=studioState.shellHex.toLowerCase()===h;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [h,b] of studioFillBtns){const on=studioState.fillHex.toLowerCase()===h;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [h,b] of studioFill2Btns){const on=(studioState.fillHex2||'').toLowerCase()===h;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [v,b] of studioVisBtns){const on=studioState.viscosity===v;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [v,b] of studioThreadBtns){const on=studioState.thread===v;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ for(let [v,b] of studioBubbleBtns){const on=studioState.bubbles===v;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}
+ if(isHex6(studioState.shellHex))$('studioShellColor').value='#'+studioState.shellHex;
+ if(isHex6(studioState.fillHex))$('studioFillColor').value='#'+studioState.fillHex;
+ if(isHex6(studioState.fillHex2))$('studioFill2Color').value='#'+studioState.fillHex2;
+ $('studioBagToggle').setAttribute('aria-pressed',String(studioState.bagged));
+ $('studioBagToggle').classList.toggle('active',studioState.bagged);
+ $('studioDarkToggle').setAttribute('aria-pressed',String(studioState.dark));
+ $('studioDarkToggle').classList.toggle('active',studioState.dark);
+ $('studioSparkToggle').setAttribute('aria-pressed',String(studioState.sparkles));
+ $('studioSparkToggle').classList.toggle('active',studioState.sparkles);
+ if(!studioState.shellImg)$('studioShellPrev').hidden=true;
+ if(!studioState.innerImg)$('studioInnerPrev').hidden=true;
+ drawStudioPreview()
+}
+function openStudio(){
+ closeToppings(true);mirrCancel();
+ syncStudioUi();
+ $('diyStudio').showModal();
+ try{$('diyStudio').focus({preventScroll:true})}catch(_){$('diyStudio').focus()}
+}
+function closeStudio(){if($('diyStudio').open)$('diyStudio').close()}
+$('studioClose').onclick=$('studioCancel').onclick=closeStudio;
+$('diyName').oninput=e=>{studioState.name=e.target.value};
+$('studioShellColor').oninput=e=>{studioState.shellHex=e.target.value.replace(/^#/,'').toLowerCase();syncStudioUi()};
+$('studioFillColor').oninput=e=>{studioState.fillHex=e.target.value.replace(/^#/,'').toLowerCase();syncStudioUi()};
+$('studioFill2Color').oninput=e=>{studioState.fillHex2=e.target.value.replace(/^#/,'').toLowerCase();syncStudioUi()};
+$('studioBagToggle').onclick=()=>{studioState.bagged=!studioState.bagged;syncStudioUi()};
+$('studioDarkToggle').onclick=()=>{studioState.dark=!studioState.dark;syncStudioUi()};
+$('studioSparkToggle').onclick=()=>{studioState.sparkles=!studioState.sparkles;syncStudioUi()};
+$('studioShellPick').onclick=()=>$('studioShellFile').click();
+$('studioShellFile').onchange=e=>{
+ const file=e.target.files&&e.target.files[0];e.target.value='';
+ if(!file||typeof loadImageToCanvas!=='function')return;
+ loadImageToCanvas(file,S*2,(cv,url)=>{
+  if(!cv){notify('图片读取失败');return}
+  studioState.shellImg=cv;
+  $('studioShellPrev').src=url||'';$('studioShellPrev').hidden=!url;
+  drawStudioPreview();notify('已导入脆皮图片')
+ })
+};
+$('studioShellClear').onclick=()=>{
+ studioState.shellImg=null;
+ $('studioShellPrev').removeAttribute('src');$('studioShellPrev').hidden=true;
+ drawStudioPreview()
+};
+$('studioInnerPick').onclick=()=>$('studioInnerFile').click();
+$('studioInnerFile').onchange=e=>{
+ const file=e.target.files&&e.target.files[0];e.target.value='';
+ if(!file||typeof loadImageToCanvas!=='function')return;
+ loadImageToCanvas(file,S,(cv,url)=>{
+  if(!cv){notify('图片读取失败');return}
+  studioState.innerImg=cv;
+  $('studioInnerPrev').src=url||'';$('studioInnerPrev').hidden=!url;
+  drawStudioPreview();notify('已导入内芯图片')
+ })
+};
+$('studioInnerClear').onclick=()=>{
+ studioState.innerImg=null;
+ $('studioInnerPrev').removeAttribute('src');$('studioInnerPrev').hidden=true;
+ drawStudioPreview()
+};
+function persistCustomSlimes(){
+ try{write('customSlimes',JSON.stringify(savedCustom))}catch(_){}
+}
+function restoreCustomSlimes(){
+ const raw=read('customSlimes');
+ if(!raw)return;
+ try{
+  const parsed=JSON.parse(raw);
+  if(!Array.isArray(parsed))return;
+  savedCustom=[];
+  let migrated=false;
+  for(let entry of parsed){
+   if(!entry||typeof entry!=='object')continue;
+   if(typeof registerCustomSlime==='function'){
+    const id=registerCustomSlime(entry);
+    if(id!==entry.id)migrated=true;
+    savedCustom.push({...entry,id})
+   }
+  }
+  if(migrated)persistCustomSlimes()
+ }catch(_){}
+}
+$('studioSave').onclick=()=>{
+ if(typeof registerCustomSlime!=='function'){notify('DIY模块尚未就绪');return}
+ const label=(studioState.name||'').trim()||('我的脆皮'+(savedCustom.length+1));
+ const cfg={
+  name:label,
+  shapeKey:studioState.shapeKey,
+  shellHex:studioState.shellHex||'f49bb2',
+  shellStyle:studioState.shellStyle,
+  fillHex:studioState.fillHex||'ffe08a',
+  fillHex2:studioState.fillHex2||'',
+  viscosity:studioState.viscosity,
+  bagged:studioState.bagged,
+  thread:studioState.thread,
+  bubbles:studioState.bubbles,
+  sparkles:studioState.sparkles,
+  dark:studioState.dark
+ };
+ const newId=registerCustomSlime(cfg);
+ if(typeof loadCustomSlimeMedia==='function')loadCustomSlimeMedia(newId,studioState.shellImg,studioState.innerImg);
+ savedCustom.push({...cfg,id:newId});
+ persistCustomSlimes();
+ thumbUrls.delete(newId);
+ closeStudio();
+ if(typeof diyState!=='undefined'){
+  diyState.fillHex='';
+  diyState.shellHex='';
+  diyState.thread=cfg.thread;
+  diyState.bubbles=cfg.bubbles;
+  diyState.viscosity=cfg.viscosity
+ }
+ write('fillHex','');write('thread',cfg.thread);write('bubbles',cfg.bubbles);write('viscosity',cfg.viscosity);
+ showDiy();
+ buildNav();
+ $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+ choose(newId);
+ notify('已保存「'+label+'」，开捏吧！')
+};
+
+/* Scalable Catalog with Search, Random Picker, 我的DIY, and Lazy WebP Thumbnails */
+const thumbUrls=new Map();
+let activeSeriesKey='all',shelfToken=0,thumbTimer=0,thumbObs=null,thumbQueue=[],navBtns=[];
+function getThumbUrl(id){
+ if(thumbUrls.has(id))return thumbUrls.get(id);
+ const cv=thumbnail(id);
+ let url='';
+ try{
+  url=cv.toDataURL('image/webp',.82);
+  if(!url||!url.startsWith('data:image/webp'))url=cv.toDataURL('image/png')
+ }catch(_){
+  try{url=cv.toDataURL('image/png')}catch(_2){url=''}
+ }
+ if(cv.width)cv.width=cv.height=0;
+ if(url)thumbUrls.set(id,url);
+ return url
+}
+function stopThumbBatch(){
+ shelfToken++;
+ thumbQueue=[];
+ if(thumbTimer){cancelAnimationFrame(thumbTimer);thumbTimer=0}
+ if(thumbObs){thumbObs.disconnect();thumbObs=null}
+}
+function queueThumb(id,slot,token){
+ if(token!==shelfToken)return;
+ thumbQueue.push([id,slot]);
+ if(!thumbTimer)thumbTimer=requestAnimationFrame(()=>pumpThumbs(token))
+}
+function pumpThumbs(token){
+ thumbTimer=0;
+ if(token!==shelfToken)return;
+ const t0=typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
+ let count=0;
+ while(thumbQueue.length&&count<3){
+  let [id,slot]=thumbQueue.shift();
+  if(slot.dataset.loaded)continue;
+  slot.dataset.loaded='1';
+  const url=getThumbUrl(id);
+  if(url){
+   let img=document.createElement('img');
+   img.className='thumb-img';img.alt='';img.decoding='async';img.src=url;
+   slot.replaceChildren(img)
+  }
+  count++;
+  const nowT=typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
+  if(nowT-t0>=8)break
+ }
+ if(thumbQueue.length)thumbTimer=requestAnimationFrame(()=>pumpThumbs(token))
+}
+function buildNav(){
+ const nav=$('seriesNav');nav.replaceChildren();
+ navBtns=seriesList().map(entry=>{
+  let b=document.createElement('button');b.type='button';
+  let cnt=document.createElement('span');cnt.className='nav-cnt';cnt.textContent=resolveIds(entry).length;
+  b.append(entry.label);
+  if(!CLASSIC_KEYS.has(entry.key))b.append(cnt);
+  b.setAttribute('aria-label',entry.label+(CLASSIC_KEYS.has(entry.key)?'':(' '+cnt.textContent+' 款')));
+  b.onclick=()=>{
+   activeSeriesKey=entry.key;
+   if($('shelfSearch').value)$('shelfSearch').value='';
+   renderShelf(true)
+  };
+  nav.append(b);return [entry.key,b]
+ })
+}
+function matchItem(id,q){
+ const it=items[id];if(!it)return false;
+ const tag=(typeof wave2Tags!=='undefined'&&wave2Tags[id])||'';
+ const s=getItemSeries(id);
+ const hay=(it[0]+' '+it[1]+' '+it[2]+' '+it[3]+' '+tag+' '+(s?s.label:'')).toLowerCase();
+ return hay.includes(q)
+}
+function shelf(keyOrIndex){
+ if(typeof keyOrIndex==='string')activeSeriesKey=keyOrIndex;
+ else if(typeof keyOrIndex==='number'){
+  const list=seriesList();
+  activeSeriesKey=list[keyOrIndex]?list[keyOrIndex].key:'all'
+ }
+ renderShelf(true)
+}
+function renderShelf(scrollNav=false){
+ stopThumbBatch();
+ const token=shelfToken;
+ const list=$('cards'),q=$('shelfSearch').value.trim().toLowerCase();
+ const totalTried=[...tried].filter(i=>i>=0&&i<items.length).length;
+ const classicTried=[...tried].filter(i=>i>=0&&i<24).length;
+ const allSeries=seriesList();
+ let ids,entry=null,activeBtn=null,classicView=false;
+ if(q){
+  ids=[];
+  for(let i=0;i<items.length;i++)if(matchItem(i,q))ids.push(i);
+  $('score').textContent='命中 '+ids.length+' · '+totalTried+' / '+items.length
+ }else{
+  entry=allSeries.find(s=>s.key===activeSeriesKey)||allSeries[0];
+  activeSeriesKey=entry.key;
+  ids=resolveIds(entry);
+  classicView=CLASSIC_KEYS.has(entry.key);
+  if(entry.key==='all')$('score').textContent=totalTried+' / '+items.length;
+  else if(classicView)$('score').textContent=classicTried+' / 24';
+  else{
+   const done=ids.filter(i=>tried.has(i)).length;
+   $('score').textContent=done+' / '+ids.length+' · 总 '+totalTried+' / '+items.length
+  }
+ }
+ $('shelf').classList.toggle('classic',classicView);
+ $('shelfTools').hidden=classicView;
+ for(let [key,b] of navBtns){
+  const on=!q&&key===activeSeriesKey;
+  b.classList.toggle('active',on);
+  b.setAttribute('aria-pressed',String(on));
+  if(on)activeBtn=b
+ }
+ if(scrollNav&&activeBtn&&activeBtn.scrollIntoView){
+  try{activeBtn.scrollIntoView({inline:'center',block:'nearest'})}catch(_){}
+ }
+ list.replaceChildren();list.scrollTop=0;
+ if(!q&&entry&&entry.key==='diy'&&!ids.length){
+  let box=document.createElement('div');box.className='diy-empty';
+  let p=document.createElement('p');p.textContent='还没有亲手制作的史莱姆，快来调一颗专属脆皮吧！';
+  let cta=document.createElement('button');cta.id='emptyDiyBtn';cta.type='button';cta.textContent='+ DIY 第一颗史莱姆';
+  cta.onclick=()=>{closeShelf();openStudio()};
+  box.append(p,cta);list.append(box);return
+ }
+ if(!ids.length){
+  let msg=document.createElement('div');msg.className='empty-msg';
+  msg.textContent='没有找到「'+q+'」相关的捏捏，换个词试试';
+  list.append(msg);return
+ }
+ const useObs=typeof IntersectionObserver!=='undefined';
+ if(useObs){
+  thumbObs=new IntersectionObserver(entries=>{
+   if(token!==shelfToken)return;
+   for(let en of entries){
+    if(en.isIntersecting){
+     const slot=en.target;
+     thumbObs.unobserve(slot);
+     queueThumb(Number(slot.dataset.id),slot,token)
+    }
+   }
+  },{root:list,rootMargin:'220px'})
+ }
+ const frag=document.createDocumentFragment();
+ for(let i of ids){
+  let b=document.createElement('button');
+  b.type='button';
+  b.className='tile'+(tried.has(i)?' tried':'')+(i===index?' selected':'')+(isDarkItem(i)?' dark-tile':'');
+  if(i>=24&&typeof wave2Tags!=='undefined'&&wave2Tags[i]){
+   let badge=document.createElement('span');badge.className='badge';badge.textContent=wave2Tags[i];b.append(badge)
+  }
+  let slot=document.createElement('div');slot.className='thumb-slot';slot.dataset.id=String(i);
+  if(thumbUrls.has(i)){
+   slot.dataset.loaded='1';
+   let img=document.createElement('img');
+   img.className='thumb-img';img.alt='';img.decoding='async';img.src=thumbUrls.get(i);
+   slot.append(img)
+  }else if(useObs){
+   thumbObs.observe(slot)
+  }else{
+   queueThumb(i,slot,token)
+  }
+  let label=document.createElement('span');label.className='tile-name';label.textContent=items[i][0];
+  b.append(slot,label);
+  b.onclick=()=>{closeShelf();choose(i)};
+  frag.append(b)
+ }
+ list.append(frag)
+}
+function closeShelf(){stopThumbBatch();$('play').hidden=false;$('shelf').hidden=true;wake()}
+$('shelfSearch').oninput=()=>renderShelf(false);
+$('randomBtn').onclick=()=>{
+ const untried=[];
+ for(let i=0;i<items.length;i++)if(!tried.has(i)&&i!==index)untried.push(i);
+ const pool=untried.length?untried:Array.from({length:items.length},(_,i)=>i).filter(i=>i!==index);
+ if(!pool.length)return;
+ const target=pool[floor(Math.random()*pool.length)];
+ closeShelf();choose(target);notify('随机选中 · '+items[target][0])
+};
+$('back').onclick=closeShelf;
+$('album').onclick=()=>{
+ closeToppings(true);mirrCancel();
+ if(!$('tools').hidden)setToolsOpen(false);
+ $('play').hidden=true;$('shelf').hidden=false;
+ $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+ $('shelfSearch').value='';
+ buildNav();
+ shelf(getItemSeries(index).key)
+};
+document.onkeydown=e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==='Escape'){
+  if($('diyStudio').open){closeStudio();return}
+  if($('settings').open){$('settings').close();return}
+  if(!$('shelf').hidden){
+   if($('shelfSearch').value){$('shelfSearch').value='';renderShelf(false);return}
+   closeShelf();return
+  }
+  if(toppingOpen){closeToppings();return}
+  if(!$('tools').hidden){setToolsOpen(false);return}
+ }
+ if(!$('shelf').hidden||$('settings').open||$('diyStudio').open)return;
+ if(e.code==='ArrowRight'){e.preventDefault();nextItem()}
+ else if(e.code==='ArrowLeft'){e.preventDefault();prevItem()}
+ else if(e.code==='KeyR'&&!e.repeat){e.preventDefault();choose(index)}
+};
+restoreCustomSlimes();
+buildNav();
+$('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
+const savedLast=read('last');
+const parsedLast=savedLast!==undefined&&savedLast!==null&&savedLast!==''?Number(savedLast):NaN;
+const initialIndex=Number.isInteger(parsedLast)&&parsedLast>=0&&parsedLast<items.length?parsedLast:0;
+showLevel();restoreDiy();syncTopUi();startGame(initialIndex);background();
+
+/* Native-shell hooks: Android WebView routes the system Back gesture here first. */
+window.__nienieBack=function(){
+ if($('diyStudio').open){closeStudio();return true}
+ if($('settings').open){$('settings').close();return true}
+ if(!$('shelf').hidden){
+  if($('shelfSearch').value){$('shelfSearch').value='';renderShelf(false);return true}
+  closeShelf();return true
+ }
+ if(toppingOpen){closeToppings();return true}
+ if(!$('tools').hidden){setToolsOpen(false);return true}
+ return false
+};
+window.__nieniePause=function(){try{stopFeedback();closeToppings(true)}catch(_){}};
+window.__nienieResume=function(){try{wake()}catch(_){}};

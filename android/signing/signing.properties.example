@@ -1,0 +1,5 @@
+# Copy this file to signing.properties and fill in your own local keystore details.
+storeFile=nienie-release.jks
+storePassword=CHANGE_ME
+keyAlias=nienie
+keyPassword=CHANGE_ME

@@ -1,0 +1,51 @@
+再捏一颗 · iPhone 声音与反馈 v2 验证记录（2026-12-22，Asia/Shanghai）
+页面：https://lingmao233.github.io/zaixieyike/?v=2
+
+一、问题定位
+- 原 72 段 WAV 峰值只有 0.16–0.23（RMS ~0.04），在手机外放上几乎不可闻；默认 soundLevel 又是“轻声”（×1.1）。
+- iPhone Safari 的 WebAudio 受硬件静音键约束，且必须在真实触摸手势内同步解锁；旧代码没有 audioSession、没有静音 buffer 解锁。
+- iPhone Safari 没有 navigator.vibrate；旧视觉涟漪最大位移 2.5px、缩放 1.4%，感知很弱。
+- 旧 Service Worker 缓存版本为 nienie-classic-v1，回访用户可能继续看到旧页面。
+
+二、修复
+- feedback.js：navigator.audioSession.type='playback'（load + 每次手势）；capture 阶段监听
+  pointerdown/touchstart/touchend/pointerup/click/keydown，首个手势内建 AudioContext + resume()
+  + 1-sample 静音 buffer；statechange/pageshow/focus/visibilitychange 自动恢复；master gain 0.82 +
+  DynamicsCompressor(-12dB, 4.5:1)；默认 soundLevel=2（标准）；activeClips 上限 2→4；
+  首裂层新增 crisp/squishy 的 A/B 预载与叠加；level=0 时仍保留视觉涟漪（不做震动/thump）。
+- physics.js：涟漪最大位移 2.5→5.8（432 坐标系）、缩放 1.4%→2.6%、震屏 1.85→3.1（硬脆类）、
+  衰减 τ 42→58ms、涟漪 alpha .46→.72 / 半径 14–58→16–74、经典 24 款触点光环 10→15px。
+- 音频：72 段原录音峰值统一 0.78（+~12dB）；Seedance Sound Workshop（Seed Audio 1.5）任务
+  #42 脆皮裂壳（2.0s）→ crisp.wav 1.92s / crisp1.wav 1.72s（1.085× 音高）
+  #43 奶油软芯挤压（1.8s）→ squishy.wav 1.80s / squishy1.wav 1.84s（0.955× 音高）
+  当前 74 段 WAV 峰值范围 0.78–0.97。
+- Service Worker：cache nienie-classic-v2；文档网络优先，离线回退缓存；skipWaiting + clients.claim。
+- 提示：首触解锁后 toast“脆皮声已开启 · 轻按听咔嚓”；iOS 首次加载未触摸时提示“轻点屏幕任意处，开启脆皮声效”。
+
+三、Chromium（WebAudio 可用；iPhone UA + 注入 navigator.audioSession 对象）
+CHROMIUM before: session= playback ctx= none level= 2 soundOn= True
+CHROMIUM first touch: ctx= running session= playback unlocked= True
+  bank= ['crisp', 'down', 'shell', 'squishy', 'up', 'yolk']
+  toast= 脆皮声已开启 · 轻按听咔嚓
+CHROMIUM after drag: played= {'down': 0, 'shell': 0, 'crisp': 0, 'yolk': 0}
+  hint= 试试双指向中间挤
+CHROMIUM errors: [] | third-party requests: []
+SW controller: True | caches: ['nienie-classic-v2']
+OFFLINE reload after audio v2: 01 / 24 流心咸鸭蛋 | 捏裂青壳，挤出咸蛋黄
+另外验证：海盐薄巧（硬脆 snap）→ previous 含 crisp；黄油菠萝包（软糯 foam）→ previous 含 squishy；
+  震动关闭（level=0）后按下 110ms，hapticKick.ring > 0.005（视觉反馈仍在）。
+
+四、WebKit / iPhone 13 配置（本机 Windows WebKit 没有 AudioContext 实现）
+WEBKIT loaded: 再捏一颗 · 脆皮捏捏 01 / 24 | AudioContext= undefined | session= playback
+WEBKIT pre-touch toast: 轻点屏幕任意处，开启脆皮声效
+WEBKIT after touch: 沿裂缝挤，把流心推开 | errors: []
+WEBKIT after press: 沿裂缝挤，把流心推开 | errors: []
+（只验证了页面/触摸/提示不报错；真实 WebAudio 波形仍需真 iPhone 确认。）
+
+五、仍需注意
+- 本机没有真实 iPhone，无法做真机听感与马达验证；上述 Chromium 测试覆盖了 WebAudio 状态与调用链，
+  WebKit 配置覆盖了页面/触摸/no-AudioContext 降级。
+- iOS 16.4+ 的 audioSession=playback 应忽略静音键；更老的 iOS 仍需把侧边静音拨到响铃。
+- iPhone 网页不能触发马达震动（Safari 不提供 navigator.vibrate）；v2 用更明显的视觉、低频 thump、
+  清脆分层音效补足。
+- 旧访客请打开 https://lingmao233.github.io/zaixieyike/?v=2 一次，绕过旧 Service Worker 缓存。

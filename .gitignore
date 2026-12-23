@@ -1,0 +1,18 @@
+# Local-only working material (never upload)
+_research/
+_tools/
+AGENTS.md
+online/
+
+# Generated Android build output and assets (regenerated from dist/ by build_android.ps1)
+android/build/
+android/assets/
+
+# Private signing material (local only)
+android/signing/*.jks
+android/signing/signing.properties
+
+# Release bundle is a GitHub Release asset, not tracked source
+release/zaixieyike-source-v1.0.0.zip
+
+*.idsig

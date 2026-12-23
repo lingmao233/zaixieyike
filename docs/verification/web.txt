@@ -1,0 +1,59 @@
+URL https://lingmao233.github.io/zaixieyike/ | HTTP 200
+TITLE 再捏一颗 · 脆皮捏捏
+PASS document title
+PASS default progress 01 / 24
+PASS default hero 流心咸鸭蛋
+PASS default hint
+PASS classic screen has one collapsed More entry
+PASS no third-party requests: []
+REQUESTS 2 ['/', '/icon-192.png']
+TOUCH 390x844 {'round': {'w': 48, 'h': 48}, 'more': {'w': 124, 'h': 44}, 'reset': {'w': 128, 'h': 48}, 'next': {'w': 168, 'h': 48}}
+PASS touch targets enlarged on coarse pointer
+PASS classic album mode
+PASS classic album score 0 / 24
+PASS classic category shows 6 tiles
+PASS search/random hidden in classic album
+CLASSIC TABS ['脆皮', '奶糯', '果香', '混搭']
+PASS original four tabs first
+PASS corrected name 牛奶豆腐
+PASS album progress is global classic / 24
+PASS Milk Tofu sits at 11 / 24
+PASS corrected name 开心果巧克力圈
+PASS extended album 200 items + search
+PASS search finds 美乃滋炸鸡腿
+HINT AFTER DRAG 试试双指向中间挤
+PASS hint advances to original two-finger line
+PASS tried stores beaten item
+PASS More expands community tools
+TOOLS ['拆袋', '双指', '加小料', '调馅', 'DIY', '收起']
+PASS 调馅 dialog opens
+PASS reload restores last item + progress
+PASS service worker controls page
+PASS offline reload still boots game
+PASS offline album shows collected 1 / 24
+PASS no console/page errors: []
+PASS native haptic bridge receives vibrations (8)
+PASS __nienieBack closes album for Android Back
+PASS __nienieBack returns false on home for double-back exit
+PASS __nienieBack closes dialogs
+PASS service worker skipped inside native shell
+PASS audioSession switched to playback (ignores iOS silent switch)
+PASS default sound is on at standard volume
+PASS AudioContext is not created before any gesture
+PASS first gesture starts AudioContext synchronously
+PASS gesture unlock + silent buffer ran
+PASS crisp/squishy buffers prepared on first touch
+PASS sound-on toast confirms audio unlock
+AUDIO played keys {'down': 0, 'shell': 0, 'crisp': 0, 'yolk': 1}
+PASS Seedance crisp layer + recorded shell layer both fired
+PASS visual recoil ring still fires when 震动 is off
+PASS audio path has no console/page errors: []
+PASS WebKit iPhone profile boots classic screen
+PASS WebKit iPhone profile sets audioSession playback
+PASS WebKit real touch gesture reaches canvas
+PASS WebKit path has no page errors: []
+SMALL 360x640 tools {"tools": {"l": 18, "t": 517, "r": 342, "b": 561, "h": 44}, "footer": {"l": 42, "t": 575, "r": 318, "b": 623, "h": 48}, "buttons": [{"t": "拆袋", "l": 31, "r": 79, "h": 44}, {"t": "双指", "l": 83, "r": 131, "h": 44}, {"t": "加小料", "l": 135, "r": 192, "h": 44}, {"t": "调馅", "l": 196, "r": 244, "h": 44}, {"t": "DIY", "l": 248, "r": 294, "h": 44}, {"t": "收起", "l": 298, "r": 329, "h": 44}]}
+PASS 360px tools fit and remain touch-comfortable
+PASS 360px tools do not overlap footer
+PASS desktop stage stays a 486px centered portrait column
+RESULT ALL PASS
