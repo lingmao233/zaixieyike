@@ -296,17 +296,24 @@ const playback = (() => {
   } catch (_) { /* A browser can disallow both playback paths. */ }
  }
 
- function play(key, volume, {channel='action', priority=1, pitch=1, cue} = {}) {
+ function play(key, volume, {channel='action', priority=1, pitch=1, cue, variant} = {}) {
   const choices = foleyTakes[key];
   if (!audible() || !choices) return 0;
-  // Pick a different recording without consuming the procedural art seed.
+  // A tone comparison must replay the same take with identical timing
+  // variation. Keep its state separate from the game's non-repeating takes.
   const route = cue ? cue.id : key;
-  const last = lastTake.get(route);
-  let take = Math.floor(Math.random() * (choices.length - (last == null ? 0 : 1)));
-  if (last != null && take >= last) take++;
+  let take, jitter=1;
+  if (variant != null) {
+   take = variant % choices.length;
+  } else {
+   const last = lastTake.get(route);
+   take = Math.floor(Math.random() * (choices.length - (last == null ? 0 : 1)));
+   if (last != null && take >= last) take++;
+   jitter = .975 + Math.random()*.05;
+  }
   const clip = voiceSample(choices[take], cue, take);
   const gain = clamp(volume) * (soundLevel === 1 ? .39 : soundLevel === 3 ? 1.34 : 1);
-  const rate = clamp(pitch * (cue?.pitch || 1) * (.975 + Math.random() * .05), .72, 1.35);
+  const rate = voiceRate(pitch * (cue?.pitch || 1) * jitter);
   if (!ctx || ctx.state === 'closed') unlock();
   if (!ctx) {
    playMedia(clip, gain, rate, channel, priority);
@@ -338,7 +345,7 @@ const playback = (() => {
     playMedia(clip, gain, rate, channel, priority);
    }
   }
-  lastTake.set(route, take);
+  if (variant == null) lastTake.set(route, take);
   return 1000 * clip.pcm.length / (clip.rate * rate);
  }
 

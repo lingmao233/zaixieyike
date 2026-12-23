@@ -98,7 +98,7 @@ function setSound(i,preview=true){
  if(soundOn){
   write('volume',i);
   prime();
-  if(preview)toySound('open',mini ? .56 : .84,{original:recipe.hit})
+  if(preview)toySound('open',mini ? .56 : .84,{original:recipe.hit,variant:0})
  }
  else if(!mini)playback.configureSession(false);
  else destroyAudioPool()

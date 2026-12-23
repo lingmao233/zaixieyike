@@ -96,6 +96,9 @@ if (/^https?:$/.test(location.protocol)) {
 <input id="shelfSearch" type="search" placeholder="搜200款名称或材质" aria-label="搜索捏捏乐">
 <button id="randomBtn" type="button">随机一款</button>
 </div>
+<div id="compareTone" role="group" aria-label="试听音色">
+<span>音色</span><div id="shelfTones"></div>
+</div>
 <div id="cards"></div>
 </section>
 </main>
@@ -116,6 +119,7 @@ if (/^https?:$/.test(location.protocol)) {
 </div>
 <div class="opt-line"><span>震动</span><div id="strengths" class="seg" role="group" aria-label="震动强度"></div></div>
 <div id="sound" class="opt-line" role="group" aria-label="揉捏音效"><span>音效</span><div id="soundBtns" class="seg"></div></div>
+<div class="opt-line" id="toneControl"><span>音色</span><div id="toneBtns" class="seg" role="group" aria-label="揉捏音色"></div></div>
 <div id="tiltControl" hidden>
 <div class="opt-line"><span>倾斜流心</span><div class="seg">
 <button id="tiltReset" type="button" hidden>校准</button>

@@ -329,7 +329,7 @@ function bindFeedbackButton(id,toggle){
   timer=setTimeout(()=>{
    held=true;
    settings();
-   $(id==='soundToggle'?'sound':'strengths').scrollIntoView({block:'nearest'})
+   $(id==='soundToggle'?'toneControl':'strengths').scrollIntoView({block:'nearest'})
   },480)
  };
  button.onpointerup=button.onpointercancel=button.onpointerleave=cancel;
@@ -466,14 +466,43 @@ const volumeButtons=soundChoices.map((name,i)=>{
  let b=document.createElement('button');b.type='button';b.textContent=name;
  b.onclick=()=>{setSound(i);showSound()};$('soundBtns').append(b);return b
 });
+// The shelf and settings share the same saved tone. Retune the current
+// preview without changing the progress, volume or audio session.
+const toneButtons=[];
+for(const group of [$('toneBtns'),$('shelfTones')]){
+ for(const [key,profile] of Object.entries(tones)){
+  const button=document.createElement('button');
+  button.type='button';button.textContent=profile.label;
+  button.dataset.tone=key;
+  button.onclick=()=>{
+   soundTone=key;write('tone',key);
+   showSound();
+   if(!soundOn)return;
+   if(listening){
+    if(heard>=0)hearToy(heard,heardTile,heardVariant)
+   }else{
+    playback.stop(.008);
+    prime();
+    toySound('open',.84,{channel:'preview',priority:3,variant:0})
+   }
+  };
+  group.append(button);
+  toneButtons.push(button)
+ }
+}
 function showSound(){
  const btn=$('soundToggle');
  btn.setAttribute('aria-pressed',String(soundOn));
  const label=soundOn?(soundLevel===2?'音效':soundChoices[soundLevel]):'静音';
  btn.querySelector('span').textContent=label;
- btn.title=(soundOn?'轻点静音':'轻点开启音效')+'，长按调音量';
+ btn.title=(soundOn?'轻点静音':'轻点开启音效')+'，长按调音量和音色';
  btn.setAttribute('aria-label',label==='音效'?label:'音效 · '+label);
- btn.setAttribute('aria-description','长按调音量');
+ btn.setAttribute('aria-description','长按调音量和音色');
+ for(const button of toneButtons){
+  const active=button.dataset.tone===soundTone;
+  button.classList.toggle('active',active);
+  button.setAttribute('aria-pressed',String(active))
+ }
  volumeButtons.forEach((button,i)=>{
   button.classList.toggle('active',i===soundLevel);
   button.setAttribute('aria-pressed',String(i===soundLevel))
@@ -755,7 +784,7 @@ function buildNav(){
 }
 // Audition uses the same two gestures as gameplay. Changing the filter or
 // leaving the shelf cancels the second gesture as well as the current voice.
-let listening=false, heard=-1, heardTile=null, auditionTimer=0;
+let listening=false, heard=-1, heardTile=null, heardVariant=0, auditionTimer=0;
 function stopAudition(){
  clearTimeout(auditionTimer);
  auditionTimer=0;
@@ -780,20 +809,22 @@ function toggleAudition(value){
  $('shelf').classList.toggle('listening',value);
  $('audition').setAttribute('aria-pressed',String(value));
  $('audition').querySelector('span').textContent=value?'退出':'试听';
+ $('shelfSearch').placeholder=value?'搜名称或声音':'搜'+items.length+'款名称或材质';
+ $('randomBtn').textContent=value?'随机听':'随机一款';
  $('shelfTitle').textContent=value?'点图试听':'捏捏图鉴'
 }
-function hearToy(i,tile){
+function hearToy(i,tile,variant=i===heard?heardVariant+1:0){
  clearAudition();
- heard=i;heardTile=tile;
+ heard=i;heardTile=tile;heardVariant=variant;
  tile.classList.add('heard');tile.setAttribute('aria-current','true');
  auditionControls();
  if(!soundOn){notify('点右上角开启音效');return}
  prime();
- const duration=toySound('open',1,{channel:'preview',priority:3},i);
+ const duration=toySound('open',1,{channel:'preview',priority:3,variant},i);
  auditionTimer=setTimeout(()=>{
   auditionTimer=0;
   if(listening&&heard===i&&!document.hidden){
-   toySound('rub',.73,{channel:'preview',priority:1},i)
+   toySound('rub',.73,{channel:'preview',priority:1,variant},i)
   }
  },duration+75)
 }
@@ -801,7 +832,7 @@ $('audition').onclick=()=>toggleAudition(!listening);
 $('playHeard').onclick=()=>{
  if(!soundOn){
   setSound(savedSoundLevel(),false);showSound();auditionControls();
-  if(heard>=0)hearToy(heard,heardTile);
+  if(heard>=0)hearToy(heard,heardTile,heardVariant);
   return
  }
  if(heard>=0){const id=heard;closeShelf();choose(id)}

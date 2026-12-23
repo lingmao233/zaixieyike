@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from playwright.sync_api import sync_playwright
 from scipy.io import wavfile
-from scipy.signal import resample_poly
+from scipy.signal import butter, resample_poly, sosfilt
 
 from preview import preview
 from verify_mix import PLAYER
@@ -58,7 +58,10 @@ def db(x):
     return 20 * np.log10(np.maximum(x, 1.e-8))
 
 
-def render(page, level=2, save=None):
+def render(page, level=2, save=None, tone="soft"):
+    page.evaluate("t=>{soundTone=t}", tone)
+    band = butter(4, (2800, 8700), btype="bandpass", fs=RATE, output="sos")
+    high = []
     counts = page.evaluate("""()=>['open','rub'].map(action=>items.map((_,i)=>
       foleyTakes[materialCue(i,action).layers[0][0]].length))""")
     assert all(len(c) == 200 and min(c) >= 2 for c in counts)
@@ -66,7 +69,7 @@ def render(page, level=2, save=None):
         save.mkdir(exist_ok=True, parents=True)
     script = RENDER.replace("/* player */", PLAYER.read_text(encoding="utf-8"))
     for action, sizes in zip(("open", "rub"), counts):
-        levels, onsets, peaks, found = [], [], [], set()
+        levels, highs, onsets, peaks, found = [], [], [], [], set()
         stats = defaultdict(list)
         for take in range(max(sizes)):
             jobs = [[i, action, take] for i, n in enumerate(sizes) if n > take]
@@ -81,6 +84,8 @@ def render(page, level=2, save=None):
                     assert .035 < peak < 1, (i, variant, peak)
                     peaks.append(db(peak))
                     onset = 1000 * np.flatnonzero(np.abs(x) > .15 * peak)[0] / RATE
+                    if onset >= 18:
+                        print("slow attack", i, action, variant, round(onset, 2))
                     onsets.append(onset)
                     pcm = np.rint(x * 32767).astype("<i2")
                     digest = sha256(pcm.tobytes()).digest()
@@ -91,27 +96,39 @@ def render(page, level=2, save=None):
                     val = db(np.sqrt(np.max(e[n:] - e[:-n])/n))
                     stats[i].append(val)
                     levels.append(val)
+                    filtered = sosfilt(band, x)
+                    e = np.r_[0., np.cumsum(filtered**2)]
+                    highs.append(db(np.sqrt(np.max(e[n:] - e[:-n])/n)))
                     if save and variant == 0:
                         wavfile.write(save / f"{action}-{i:03d}.wav", RATE, pcm)
         quiet = min(stats, key=lambda k: min(stats[k]))
         spread = max(max(v)-min(v) for v in stats.values())
-        print(f"{action} level {level}: {len(found)} unique renders across {len(stats)} toys, "
+        high.append(np.median(highs))
+        print(f"{tone} {action} level {level}: {len(found)} unique renders across {len(stats)} toys, "
               f"peak {max(peaks):.2f} dBTP, RMS50 {min(levels):.1f}..{max(levels):.1f} dBFS, "
-              f"median {np.median(levels):.1f}, quietest #{quiet}, "
+              f"median {np.median(levels):.1f}, 2.8-8.7 kHz median {high[-1]:.1f}, quietest #{quiet}, "
               f"max take spread {spread:.2f} dB, onset p50/p95/max "
               f"{np.median(onsets):.2f}/{np.percentile(onsets,95):.2f}/{max(onsets):.2f} ms")
         assert len(stats) == 200 and max(onsets) < 18
         assert min(levels) > (-33 if level == 1 else -25)
+    return high
 
 
 if __name__ == "__main__":
     args = ArgumentParser()
     args.add_argument("--level", type=int, choices=(1, 2, 3), default=2)
     args.add_argument("--save", type=Path)
+    args.add_argument("--tone", choices=("deep", "soft", "crisp", "all"), default="soft")
     opts = args.parse_args()
     with sync_playwright() as p, preview() as url:
         browser = p.chromium.launch(channel=os.environ.get("CHROME_CHANNEL", "chrome"))
         page = browser.new_page(service_workers="block")
         page.goto(url)
-        render(page, opts.level, opts.save)
+        if opts.tone == "all":
+            tones = ["deep", "soft", "crisp"]
+            bands = [render(page, opts.level, opts.save / t if opts.save else None, t) for t in tones]
+            assert np.all(np.diff(bands, axis=0) > 0), bands
+            print("PASS high-band medians increase from deep to soft to crisp for both actions")
+        else:
+            render(page, opts.level, opts.save, opts.tone)
         browser.close()

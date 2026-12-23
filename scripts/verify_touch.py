@@ -197,6 +197,9 @@ def audio_and_touch(browser, device, url):
     wait(90)
     expect(ev("soundLevel===2 && $('settings').open && volumeButtons.length===4"),
            "long press opens volume controls without muting")
+    tap("#toneBtns [data-tone=deep]")
+    expect(ev("soundTone==='deep' && read('tone')==='deep' && soundLevel===2 && saved===playback.context"),
+           "tone selectable separately from volume with same audio context")
     tap("#soundBtns button:nth-child(4)")
     expect(ev("soundLevel===3 && soundOn && read('volume')==='3' && volumeButtons[3].getAttribute('aria-pressed')==='true'"),
            "loud level selectable and stored")
@@ -208,10 +211,11 @@ def audio_and_touch(browser, device, url):
     tap("#next")
     wait(260)
     check_tap(page, "loud level after switch")
-    expect(ev("soundLevel===3 && saved===playback.context"), "no new context for volume change")
+    expect(ev("soundLevel===3 && soundTone==='deep' && saved===playback.context"), "no new context for volume change")
     # UI mute and restore including light volume.
     tap("#moreToggle")
     tap("#diyBtn")
+    tap("#toneBtns [data-tone=soft]")
     tap("#soundBtns button:nth-child(2)")
     tap("#done")
     tap("#toolsCollapse")
@@ -273,8 +277,8 @@ def offline(browser, device, url):
     page.goto(url + "icon-48.png")
     page.evaluate("""async()=>{
       let c=await caches.open('other-app');await c.put('/unrelated',new Response('safe'));
-      let recent=await caches.open('nienie:'+location.origin+'/:v4');
-      await recent.put('/index.html',new Response('v4'));
+      let recent=await caches.open('nienie:'+location.origin+'/:v5');
+      await recent.put('/index.html',new Response('v5'));
       let old=await caches.open('nienie-classic-v2');
       await old.put('/index.html',new Response('v2'));await old.put('/sibling/index.html',new Response('sibling'))
     }""")
@@ -283,14 +287,14 @@ def offline(browser, device, url):
     expect(page.evaluate("""async()=>{
       const names=await caches.keys();
       const current='nienie:'+location.origin+'/:';
-      return names.includes(current+'v5')&&!names.includes(current+'v4')
+      return names.includes(current+'v6')&&!names.includes(current+'v5')
         &&names.includes('other-app')&&!!(await caches.match('/unrelated'))&&!!(await caches.match('/sibling/index.html'))
         &&!(await (await caches.open('nienie-classic-v2')).match('/index.html'))
     }"""), "worker only migrates its own paths")
-    page.evaluate("setSound(3);setSound(0)")
+    page.evaluate("setSound(3);setSound(0);settings();$('toneBtns').firstChild.click();$('settings').close()")
     ctx.set_offline(True)
     page.goto(url + "index.html?v=offline")
-    expect(page.evaluate("!soundOn && soundLevel===0"), "mute persists through offline restart")
+    expect(page.evaluate("!soundOn && soundLevel===0 && soundTone==='deep'"), "mute persists through offline restart")
     page.locator("#soundToggle").tap()
     expect(page.evaluate("soundOn && soundLevel===3"), "loud preference restored after offline restart")
     page.touchscreen.tap(*center(page))

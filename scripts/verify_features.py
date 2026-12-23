@@ -250,6 +250,23 @@ def media_fallback(browser, device, url):
             expect(len(set(r[3] for r in results)) == 18 and results[0][0] == 44100
                    and all(r[0] in (22050,44100) and r[1] > 1000 and 5000 < r[2] < 32767 for r in results),
                    "18 distinct audible material attacks in local HTML audio")
+            samples = page.evaluate("""async()=>{
+              const result=[];
+              settings();
+              for(const tone of ['soft','deep','crisp','soft']){
+                $('toneBtns').querySelector('[data-tone='+tone+']').click();
+                const a=htmlMedia.find(m=>!m.paused);
+                const data=await (await fetch(a.src)).arrayBuffer();
+                const pcm=new Int16Array(data,44);
+                const peak=pcm.reduce((n,x)=>Math.max(n,Math.abs(x)),0);
+                result.push([peak,pcm.slice(0,600).join(',')]);
+              }
+              $('settings').close();playback.stop(0);
+              return result
+            }""")
+            expect(len(set(s[1] for s in samples)) == 3 and samples[0] == samples[3]
+                   and all(5000 < s[0] < 32767 for s in samples),
+                   "fallback WAV matches the selected tone even if the player ignores pitch")
         page.evaluate("plays.length=0")
         page.locator("#next").tap()
         page.touchscreen.tap(x, y)

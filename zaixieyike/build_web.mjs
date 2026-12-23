@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, copyFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { master } from './master_foley.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 process.chdir(here);
@@ -23,7 +24,7 @@ for (const name of readdirSync('foley').filter((f) => f.endsWith('.wav')).sort()
   const match = /^([a-z]+)(\d+)$/.exec(id);
   if (!match) throw Error('Invalid take name: ' + name);
   (takes[match[1]] ??= []).push(id);
-  recordings[id] = data.subarray(44).toString('base64');
+  recordings[id] = master(match[1], data.subarray(44), rate).toString('base64');
   rates[id] = rate;
   durations[id] = Math.ceil(((data.length - 44) * 1000) / (rate * 2));
 }

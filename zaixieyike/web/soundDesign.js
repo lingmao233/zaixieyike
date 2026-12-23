@@ -26,7 +26,13 @@ function materialCue(id, action) {
  switch (action) {
   case 'open':
    switch (motion) {
-    case 'split':  layers = [[h,1],[d,.76,t],[f,.51,t+53],[g,.35,t+106,110]]; break;
+    case 'split':
+     // The full shell recordings contain their own second fracture. Leave
+     // the gap in front of it clear, then let the filling emerge quietly.
+     layers = h==='shell'
+      ? [[h,1],[d,.37,t+40,85],[f,.24,t+98,114],[g,.12,t+156,70]]
+      : [[h,1],[d,.76,t],[f,.51,t+53],[g,.35,t+106,110]];
+     break;
     case 'snap':   layers = [[h,1,0,125],[d,.86,t,115],[f,.42,t+33,139]]; break;
     case 'flake':  layers = [[h,.91],[d,.82,t],[g,.59,t*2.1],[d,.47,t*3.4,91],[f,.40,t*2.6]]; break;
     case 'crunch': layers = [[h,.97],[d,.79,t],[g,.56,t+41],[f,.48,t+87]]; break;
@@ -42,7 +48,7 @@ function materialCue(id, action) {
     default: throw Error('Unknown material motion ' + motion);
    }
    break;
-  case 'touch':   layers = [[d,.77,0,36],[h,.45,5,46]]; break;
+  case 'touch':   layers = [[d,.49,0,36],[h,.35,5,46]]; break;
   case 'dent':    layers = [[f,.88,0,64],[g,.47,8,46]]; break;
   case 'chip':    layers = [[d,.87,0,79],[g,.53,t*.39,71]]; break;
   case 'collision':
@@ -75,6 +81,6 @@ function materialCue(id, action) {
   case 'lift':    layers = [[g,.79,0,71],[f,.49,24,72]]; break;
   default: throw Error('Unknown sound action ' + action);
  }
- const target = action==='open' ? .226 : action==='rub' ? .19 : 0;
+ const target = action==='open' ? .205 : action==='rub' ? .172 : 0;
  return {id:id+'-'+action, pitch, layers, target};
 }

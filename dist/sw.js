@@ -2,7 +2,7 @@
 const root = self.registration.scope;
 const index = new URL('index.html', root).href;
 const prefix = 'nienie:' + root + ':';
-const name = prefix + 'v5';
+const name = prefix + 'v6';
 const icons = ['manifest.webmanifest', 'icon-48.png', 'icon-72.png', 'icon-96.png',
                'icon-144.png', 'icon-192.png', 'icon-512.png'].map(path => new URL(path, root).href);
 
