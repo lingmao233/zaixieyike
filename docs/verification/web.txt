@@ -1,12 +1,10 @@
-URL https://lingmao233.github.io/zaixieyike/ | HTTP 200
+URL http://127.0.0.1:60588/ | HTTP 200
 TITLE 再捏一颗 · 脆皮捏捏
 PASS document title
 PASS default progress 01 / 24
 PASS default hero 流心咸鸭蛋
 PASS default hint
 PASS classic screen has one collapsed More entry
-PASS no third-party requests: []
-REQUESTS 2 ['/', '/icon-192.png']
 TOUCH 390x844 {'round': {'w': 48, 'h': 48}, 'more': {'w': 124, 'h': 44}, 'reset': {'w': 128, 'h': 48}, 'next': {'w': 168, 'h': 48}}
 PASS touch targets enlarged on coarse pointer
 PASS classic album mode
@@ -31,21 +29,21 @@ PASS reload restores last item + progress
 PASS service worker controls page
 PASS offline reload still boots game
 PASS offline album shows collected 1 / 24
+PASS no third-party requests: []
+REQUESTS 10 ['/', '/icon-192.png', 'blob:local', '/icon-192.png', '/', '/icon-192.png', 'blob:local', '/', '/icon-192.png', 'blob:local']
 PASS no console/page errors: []
-PASS native haptic bridge receives vibrations (8)
+PASS native haptic bridge receives vibrations (4)
 PASS __nienieBack closes album for Android Back
 PASS __nienieBack returns false on home for double-back exit
 PASS __nienieBack closes dialogs
 PASS service worker skipped inside native shell
-PASS audioSession switched to playback (ignores iOS silent switch)
+PASS audio session untouched until a gesture
 PASS default sound is on at standard volume
-PASS AudioContext is not created before any gesture
-PASS first gesture starts AudioContext synchronously
-PASS gesture unlock + silent buffer ran
-PASS crisp/squishy buffers prepared on first touch
-PASS sound-on toast confirms audio unlock
-AUDIO played keys {'down': 0, 'shell': 0, 'crisp': 0, 'yolk': 1}
-PASS Seedance crisp layer + recorded shell layer both fired
+PASS idle preparation creates no active source or running context
+PASS gesture sets simulated audioSession playback
+PASS complete embedded foley bank
+PASS mute stops audio
+PASS unmute resumes audio
 PASS visual recoil ring still fires when 震动 is off
 PASS audio path has no console/page errors: []
 PASS WebKit iPhone profile boots classic screen

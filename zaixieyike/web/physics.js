@@ -5,10 +5,11 @@ let dxBag=0,dyBag=0,angle=0,lastAction=0;
 let diyState={fillHex:'',shellHex:'',shellImg:null,innerImg:null,viscosity:1,thread:'none',bubbles:0};
 let baseInside=null,stuckShards=[],slimeSpecks=[],lastFuseInject=0;
 const isMini=typeof mini!=='undefined'&&mini;
+const reduceMotion=!isMini&&typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const B=isMini?N:S;
 const MAX_SPECKS=isMini?110:240,MAX_SHARDS=isMini?44:76,MAX_SHARDS_SPLIT=isMini?52:84,MAX_PARTS=isMini?80:158,MAX_PARTS_CUSTOM=isMini?96:175;
 let baseLayer=null,baseCtx=null,base432=null,base32=null,out32=null,bubbleSprite=null,ambientTimer=0;
-const dirtyBlock=new Uint8Array(NN);
+const dirtyBlock=gridBuffer('dirtyBlock',Uint8Array,NN);
 const customMedia=new Map();
 let bagOpen=false,bagTearAnim=0,bagTearStart=0,tornFilm=null;
 let bubbles=[],sparkles=[],jellyRipples=[],cameraFlash=0,cameraFlashed=false,cameraFlashPos={x:216,y:216};
@@ -29,7 +30,7 @@ function playClinkSafe(now,vol=.35){
 }
 function makeArt(id,detail){
  let prev=D;D=detail;seed=id*1351+89;
- let back=layer(D),film=layer(D),food=layer(D);
+ let back=layer(D),film=layer(D),food=layer(D,S,S,detail>=1);
  let bagged=(typeof noPouch!=='undefined')?(id===index&&detail>=1?!bagOpen:!noPouch.has(id)):(id!==26);
  if(bagged){
   pouch(back,film);
@@ -40,8 +41,8 @@ function makeArt(id,detail){
  let data,baseFood=null;
  if(D>=1){
   locateRegions(id);data=roughen(food,n);
-  baseFood=layer(D);
-  baseFood.c.save();baseFood.c.setTransform(1,0,0,1,0,0);baseFood.c.drawImage(food.el,0,0);baseFood.c.restore()
+  // Only imported/custom shell artwork needs a pristine canvas to restore.
+  baseFood=food
  }else zones=savedZones;
  if(bagged)printLabel(film.c,items[id],id);D=prev;
  return {back,film,food,baseFood,data}
@@ -79,7 +80,13 @@ function spawnSlimeSpecks(x,y,r,g,b,count){
 }
 function refreshBase432(){
  if(!scene||!scene.food)return;
- if(!baseLayer){baseLayer=makeCanvas(B,B);baseLayer.width=B;baseLayer.height=B;baseCtx=baseLayer.getContext('2d')}
+ if(surfaceKernel){
+  surfaceKernel.material();
+  base432=surfaceKernel.base;
+  base32=new Uint32Array(base432.buffer,base432.byteOffset,B*B);
+  return
+ }
+ if(!baseLayer){baseLayer=makeCanvas(B,B);baseLayer.width=B;baseLayer.height=B;baseCtx=baseLayer.getContext('2d',{willReadFrequently:true})}
  baseCtx.clearRect(0,0,B,B);
  baseCtx.drawImage(scene.food.el,0,0,B,B);
  base432=baseCtx.getImageData(0,0,B,B).data;
@@ -90,6 +97,7 @@ function rebuildDiyTextures(){
  let activeDiy=getActiveDiy(index);
  let hasShellMod=!!(activeDiy.shellImg||activeDiy.shellHex);
  if(hasShellMod||!scene.data||scene.diyApplied){
+  if(scene.food===scene.baseFood)scene.food=layer(D,S,S,true);
   if(typeof applyShellDiy==='function'){
    scene.data=applyShellDiy(scene.baseFood.el,scene.food,activeDiy)
   }else{
@@ -102,11 +110,11 @@ function rebuildDiyTextures(){
   }
   scene.diyApplied=hasShellMod
  }
- refreshBase432();
- if(broken>0&&out32&&base32){out32.set(base32);dirtyBlock.fill(0);bodyReady=false}
  if(baseInside){
   inside=(typeof applyInnerDiy==='function')?applyInnerDiy(baseInside,activeDiy):baseInside
  }
+ refreshBase432();
+ if(broken>0&&out32&&base32){out32.set(base32);dirtyBlock.fill(0);bodyReady=false}
  if(stuckShards.length){
   let seen=new Set();
   for(let s of stuckShards){
@@ -116,6 +124,11 @@ function rebuildDiyTextures(){
    if(sp){if(s.img&&s.img.dispose)s.img.dispose();s.img=sp.img;s.w=sp.w;s.h=sp.h;s.ox=sp.ox;s.oy=sp.oy;s.cr=sp.cr;s.cg=sp.cg;s.cb=sp.cb}
   }
  }
+}
+function releaseLayer(layer){
+ const el=layer?.el;
+ if(el?.close)el.close();
+ else el?.dispose?.()
 }
 function rebuildFilmOnly(){
  if(!scene)return;
@@ -128,7 +141,7 @@ function rebuildFilmOnly(){
   printLabel(film.c,items[index],index)
  }
  if(dummy.el.dispose)dummy.el.dispose();
- if(scene.film&&scene.film.el&&scene.film.el.dispose)scene.film.el.dispose();
+ releaseLayer(scene.film);
  scene.film=film;seed=savedSeed;D=prev
 }
 function rebuildPouchLayers(){
@@ -143,8 +156,8 @@ function rebuildPouchLayers(){
  }
  drawFood(tmp.c,back.c,index);
  if(tmp.el.dispose)tmp.el.dispose();
- if(scene.back&&scene.back.el&&scene.back.el.dispose)scene.back.el.dispose();
- if(scene.film&&scene.film.el&&scene.film.el.dispose)scene.film.el.dispose();
+ releaseLayer(scene.back);
+ releaseLayer(scene.film);
  scene.back=back;scene.film=film;zones=savedZones;seed=savedSeed;D=prev
 }
 function spawnBubbles(x,y,count,spread=44,scale=1){
@@ -176,7 +189,7 @@ function setDiy(patch){
   rebuildDiyTextures();
   if(broken>0&&body&&rgba)rebuild(Date.now())
  }
- if(patch.thread!==undefined&&scene)rebuildFilmOnly();
+ if(patch.thread!==undefined&&scene){rebuildFilmOnly();if(!isMini)nextArt.schedule()}
  if(patch.bubbles!==undefined&&patch.bubbles>prevBubbles&&isBagged()){
   let n=patch.bubbles>=2?28:14;
   for(let i=0;i<n;i++)spawnBubbles(range(92,340),range(190,356),1,16,patch.bubbles>=2?1.15:.82);
@@ -205,20 +218,19 @@ function toggleBag(open){
  if(nextOpen===bagOpen)return;
  let now=Date.now();
  if(nextOpen&&scene&&scene.film){
-  if(tornFilm&&tornFilm.el&&tornFilm.el.dispose)tornFilm.el.dispose();
+  releaseLayer(tornFilm);
   tornFilm=scene.film;scene.film=layer(D);
   bagTearAnim=1;bagTearStart=now
  }
  bagOpen=nextOpen;
  rebuildPouchLayers();
  if(bagOpen){
-  if(typeof synthTear==='function'){try{synthTear()}catch(_){}}
-  sfx('peel',.45);buzz(.42);
+  synthTear();buzz(.42);
   if(mode==='lotus')setHint('花瓣酥皮露出来啦，捏碎它！')
  }else{
-  if(tornFilm&&tornFilm.el&&tornFilm.el.dispose)tornFilm.el.dispose();
+  releaseLayer(tornFilm);
   tornFilm=null;bagTearAnim=0;
-  sfx('peel',.26);buzz(.2);
+  sfx('bag',.33,{original:'peel'});buzz(.2);
   if(mode==='lotus'&&!broken)setHint('拆袋，听花瓣裂开');
   if(diyState.bubbles>0){
    spawnBubbles(216,315,diyState.bubbles>=2?20:10,88,diyState.bubbles>=2?1.1:.8);
@@ -235,8 +247,8 @@ function thumbnail(id){
 // Two independent sheets of material. The displacement field follows the food,
 // the sealed film is rendered in front of it and has its own tension and return.
 let recipe,body,rgba,inside,fill,mode,hard,opened=0,lastEmit=0,lastYield=0,snowTime=0;
-const strain=field(),cut=field(),shearX=field(),shearY=field(),sink=field(),stretchX=field(),stretchY=field();
-const cellIndexHi=new Int16Array(S*S),jointHi=new Float32Array(S*S),shineSideHi=new Float32Array(S*S);
+const strain=field(),cut=field('cut'),shearX=field(),shearY=field(),sink=field('sink'),stretchX=field('stretchX'),stretchY=field('stretchY');
+const cellIndexHi=gridBuffer('cellIndexHi',Uint16Array,S*S),jointHi=gridBuffer('jointHi',Float32Array,S*S),shineSideHi=gridBuffer('shineSideHi',Float32Array,S*S);
 const hardModes=new Set(['egg','bar','icing','mint','nuts','root','crab','scallop','snow','chicken','tanghulu','melon','lotus','cornrib','camera']);
 function shardMap(){
  let step=({egg:30,nuts:18,mint:18,bar:20,root:20,scallop:24,crab:24,chicken:24,tanghulu:22,melon:24,lotus:20,cornrib:22,camera:22})[mode]||22;
@@ -248,7 +260,8 @@ function shardMap(){
   pxs[pid]=px;pys[pid]=py;pws[pid]=pw;
   points[pid]={idx:pid,x:px,y:py,weight:pw,state:0,loose:false,minX:S,maxX:0,minY:S,maxY:0,cx:0,cy:0,count:0}
  }
- for(let k=0,y=0;y<S;y++){
+ if(surfaceKernel)surfaceKernel.tessellate(points,step,nx);
+ else for(let k=0,y=0;y<S;y++){
   let row=floor(y/step)*nx;
   for(let x=0;x<S;x++,k++){
    let d=1e9,b=1e9,best=0,start=row+floor(x/step);
@@ -282,25 +295,19 @@ function buildShardSprite(tile){
  let sc=max(1,floor(D)),cv=makeCanvas(w*sc,h*sc);
  cv.width=w*sc;cv.height=h*sc;
  let cc=cv.getContext('2d'),imgData=cc.createImageData(w*sc,h*sc),out=imgData.data;
- let src=scene.data,sw=scene.food.el.width,sh=scene.food.el.height,tidx=tile.idx;
+ // Fragment sprites use the exact same 2x pixel grid as the source. Copy
+ // integer texels directly instead of resampling four neighbours at weight 0.
+ let src=scene.data,sw=scene.food.el.width,tidx=tile.idx;
  let solid=0,sumR=0,sumG=0,sumB=0;
  for(let py=0;py<h*sc;py++){
-  let ly=y0+py/sc,sy=clamp(floor(ly),0,S-1);
-  let sv=clamp(ly*D,0,sh-1.001),sy0=sv|0,sty=sv-sy0,isty=1-sty;
+  let ly=y0+py/sc,sy=floor(ly);
+  let row=((y0*sc+py)*sw+x0*sc)*4;
   for(let px=0;px<w*sc;px++){
-   let lx=x0+px/sc,sx=clamp(floor(lx),0,S-1);
+   let lx=x0+px/sc,sx=floor(lx);
    if(cellIndexHi[sy*S+sx]!==tidx)continue;
-   // 4-tap premultiplied bilinear sampling from full Retina scene.data
-   let su=clamp(lx*D,0,sw-1.001),sx0=su|0,stx=su-sx0,istx=1-stx;
-   let q00=(sy0*sw+sx0)*4,q10=q00+4,q01=q00+sw*4,q11=q01+4;
-   let w00=istx*isty,w10=stx*isty,w01=istx*sty,w11=stx*sty;
-   let a00=src[q00+3],a10=src[q10+3],a01=src[q01+3],a11=src[q11+3];
-   let aSum=a00*w00+a10*w10+a01*w01+a11*w11;
+   const pos=row+px*4,aSum=src[pos+3];
    if(aSum<42)continue;
-   let invA=1/aSum;
-   let r=(src[q00]*a00*w00+src[q10]*a10*w10+src[q01]*a01*w01+src[q11]*a11*w11)*invA;
-   let g=(src[q00+1]*a00*w00+src[q10+1]*a10*w10+src[q01+1]*a01*w01+src[q11+1]*a11*w11)*invA;
-   let b=(src[q00+2]*a00*w00+src[q10+2]*a10*w10+src[q01+2]*a01*w01+src[q11+2]*a11*w11)*invA;
+   let r=src[pos],g=src[pos+1],b=src[pos+2];
    let edge=jointHi[sy*S+sx];
    // Smooth SDF anti-aliased boundary coverage — zero binary stair-step, zero white halo!
    let cov=clamp((edge+.25)/1.25,0,1);
@@ -319,7 +326,7 @@ function buildShardSprite(tile){
    out[o]=clamp(r,0,255);out[o+1]=clamp(g,0,255);out[o+2]=clamp(b,0,255);out[o+3]=clamp(outA,0,255)
   }
  }
- if(solid<24*sc)return null;
+ if(solid<24*sc){cv.dispose?.();return null}
  cc.putImageData(imgData,0,0);
  return {img:cv,w,h,pad,ox:tile.cx-(x0+w*.5),oy:tile.cy-(y0+h*.5),cr:sumR/solid,cg:sumG/solid,cb:sumB/solid}
 }
@@ -383,15 +390,20 @@ function sampleSlimeVel(x,y){
 let bodyReady=false,lastMiniDraw=0;
 function clearAmbientTimer(){if(ambientTimer){clearTimeout(ambientTimer);ambientTimer=0}}
 function startGame(id){
- clearAmbientTimer();lastMiniDraw=0;
+ const initialBag=(typeof noPouch!=='undefined')?noPouch.has(id):(id===26);
+ // Resetting a toy does not change its illustration or fracture geometry.
+ // Reuse those layers unless the user also changed the packaging or artwork.
+ const reuse=scene&&id===index&&bagOpen===initialBag&&!customMedia.has(id)&&
+             !scene.diyApplied&&!diyState.fillHex;
+ clearAmbientTimer();lastMiniDraw=lastFrame=lastRub=lastStretch=0;
  stretchStep=pairDistance=0;stopFeedback();fingers.clear();parts=[];ghosts=[];bubbles=[];sparkles=[];cameraFlash=0;cameraFlashed=false;bagTearAnim=0;bagTearStart=0;lastClink=lastBubbleSpawn=lastFuseInject=0;bodyReady=false;
- if(tornFilm&&tornFilm.el&&tornFilm.el.dispose)tornFilm.el.dispose();tornFilm=null;
+ releaseLayer(tornFilm);tornFilm=null;
  let disposed=new Set();
  for(let s of stuckShards)if(s.img&&s.img.dispose&&!disposed.has(s.img)){disposed.add(s.img);s.img.dispose()}
  stuckShards=[];slimeSpecks=[];jellyRipples=[];
  if(typeof clearToppings==='function')clearToppings();
  broken=opened=started=lastEmit=lastYield=snowTime=0;shake=dxBag=dyBag=angle=0;
- if(scene)for(let a of [scene.food,scene.baseFood,scene.back,scene.film])if(a&&a.el&&a.el.dispose)a.el.dispose();
+ if(!reuse&&scene)for(const layer of new Set([scene.food,scene.baseFood,scene.back,scene.film]))releaseLayer(layer);
  index=id;recipe=recipes[id];mode=recipe.mode;hard=hardModes.has(mode);
  let meta=getMeta(id);
  const bc=typeof BUILTIN_COUNT==='number'?BUILTIN_COUNT:200;
@@ -401,13 +413,21 @@ function startGame(id){
   let cm=customMedia.get(id);
   diyState.shellHex='';diyState.shellImg=(cm&&cm.shellImg)||null;diyState.innerImg=(cm&&cm.innerImg)||null
  }
- bagOpen=(typeof noPouch!=='undefined')?noPouch.has(id):(id===26);
- scene=makeArt(id,D);scene.diyApplied=false;
- baseInside=interior(id);inside=baseInside;
- rebuildDiyTextures();
- scene.tiles=hard?shardMap():[];
- body=body||layer(1,B,B);rgba=rgba||pixels(body.c,B,B);
- if(!out32||out32.buffer!==rgba.data.buffer||out32.length!==B*B)out32=new Uint32Array(rgba.data.buffer);
+ bagOpen=initialBag;
+ if(reuse){
+  for(const z of zones)z.burst=false;
+  for(const t of scene.tiles){t.state=0;t.loose=false}
+  seed=scene.initialSeed
+ }else{
+  const cached=!isMini&&nextArt.take(id);
+  scene=cached||makeArt(id,D);scene.diyApplied=false;
+  baseInside=cached?cached.inside:interior(id);inside=baseInside;
+  rebuildDiyTextures();
+  scene.tiles=hard?shardMap():[];
+  scene.initialSeed=seed
+ }
+ body=body||layer(1,B,B,true);rgba=rgba||surfaceKernel?.image||pixels(body.c,B,B);
+ if(!out32||out32.buffer!==rgba.data.buffer||out32.length!==B*B)out32=new Uint32Array(rgba.data.buffer,rgba.data.byteOffset,B*B);
  if(base32&&base32.length===out32.length)out32.set(base32);else rgba.data.fill(0);
  dirtyBlock.fill(0);
  fill=hexToRgb(diyState.fillHex||items[index][5]);
@@ -421,7 +441,8 @@ function startGame(id){
   spawnBubbles(216,320,diyState.bubbles>=2?16:8,96,diyState.bubbles>=2?1.08:.78);
   activeUntil=Date.now()+2000
  }
- setHint(items[index][4]);lastAction=Date.now();refresh()
+ setHint(items[index][4]);lastAction=Date.now();refresh();
+ if(!isMini)nextArt.schedule()
 }
 function setHint(s){if(s!==hint){hint=s;showHint(s)}}
 function registerWork(n){
@@ -484,7 +505,7 @@ function expose(x,y,rx,ry,turn,force){
  return amount
 }
 function splitShell(x,y,r,force,zone){
- let count=0;
+ let count=0,nearest=null,reach=r;
  for(let t of scene.tiles){
  let u=t.cx,v=t.cy,dx=u-x,dy=v-y;
  if(t.state===2||abs(dx)>r+60||abs(dy)>r+60)continue;
@@ -496,7 +517,16 @@ function splitShell(x,y,r,force,zone){
  t.state=2;count++;
  if(mode!=='snow'&&(mode!=='lotus'||stuckShards.length<16))spawnStuckShard(t,x,y);
  if(t.weight<.94&&mode!=='nuts')fragments(u,v,6,1,mode==='egg'?10:8)
- }else if(force>.27)t.state=1
+ }else if(force>.27){
+  t.state=1;
+  if(!opened&&force>=.98&&d<reach){nearest=t;reach=d}
+ }
+ }
+ // Rings and thin shells may have a visible rim under the fingertip but
+ // no tile centre inside the weighted radius. Catch just that nearest rim.
+ if(!count&&nearest){
+  nearest.state=2;count=1;
+  if(mode!=='snow')spawnStuckShard(nearest,x,y)
  }
  return count
 }
@@ -512,6 +542,8 @@ function indent(x,y,r,dx,dy,weight){
  }
 }
 function interact(p,x,y,now,first){
+ // A drag can enter the food after starting on an empty part of the pouch.
+ if(!p.touchedFood)first=true;
  let z=contactZone(x,y),r=recipe.radius;
  let n=0,l=0,rad=24,dir=1.46,spread=2.86,delay=0;
  let onFood=scene.data[texel(x,y)+3]>115;
@@ -519,7 +551,7 @@ function interact(p,x,y,now,first){
  let zr=z?z.r:r,zrY=z?z.rY:r;
  if(mode==='melon'&&z&&z.kind==='ice'){
   if(z.burst)return;
-  z.burst=true;p.lastX=x;p.lastY=y;
+  z.burst=true;p.touchedFood=true;p.lastX=x;p.lastY=y;
   playClinkSafe(now,.46);
   fragmentsCustom(z.x,z.y,22,10,8.2,['#eefdff','#b6ecff','#78d5f5','#ffffff'],true);
   spawnSparkles(z.x,z.y,6,24,['#ffffff','#b8f5ff','#7de8ff']);
@@ -664,6 +696,7 @@ function interact(p,x,y,now,first){
  break
  }
  if(n<.5)return;
+ p.touchedFood=true;
  opened++;registerWork(1);
  if(!started)started=now;
  if(mode==='egg'&&n){
@@ -679,18 +712,17 @@ function interact(p,x,y,now,first){
  if(l&&drops.length<138)releasePocket(x,y,l,rad,dir,spread,now,delay);
  if(hasSparkle(index)&&mode!=='camera'&&mode!=='jelly')spawnSparkles(x,y,first?9:5,42,['#ffffff','#a6f4ff','#ffb3e6','#d5b0ff','#fff08c']);
  if(recipe&&recipe.hit==='crystal')spawnSparkles(x,y,first?8:4,36,['#f4feff','#b8f5ff','#7de8ff','#e3d7ff']);
- if(first||discrete||now-lastYield>154){
+ if(first||discrete||now-lastYield>(hard?54:116)){
  feedback('crack',first||discrete?1:.6);lastYield=now;
- shake=hard?3.1:mode==='palm'?1.3:.65
+ shake=hard?(first?1.9:.7):mode==='palm'?.8:.4
  }
 }
 function press(id,x,y,pressure=.5){
  if(x<18||x>414||y<18||y>414||fingers.size>=5||fingers.has(id))return;
  let now=Date.now();prime();
- if(typeof touchHapticPulse==='function')touchHapticPulse(.32);
  if(mode==='lotus'&&isBagged()&&y<68){toggleBag(true);return}
- feedback('press');
- fingers.set(id,{x,y,lx:x,ly:y,startX:x,startY:y,lastX:x,lastY:y,born:now,move:now,next:now+620,drag:0,pressure,depth:.08,open:false,vx:0,vy:0,speedX:0,speedY:0});
+ fingers.set(id,{x,y,lx:x,ly:y,startX:x,startY:y,lastX:x,lastY:y,born:now,move:now,next:now+620,drag:0,pressure,depth:.26,open:false,vx:0,vy:0,speedX:0,speedY:0});
+ feedback('press',1,fingers.get(id));
  if(marble){spawnBubbles(x,y,10,28,1.05);activeUntil=max(activeUntil,now+2800)}
  else if(isBagged()&&diyState.bubbles>0){spawnBubbles(x,y,diyState.bubbles>=2?9:4,24,diyState.bubbles>=2?1.08:.78);activeUntil=max(activeUntil,now+2200)}
  if(hasSparkle(index))spawnSparkles(x,y,4,26,['#ffffff','#a6f4ff','#ffb3e6','#d5b0ff','#fff08c']);
@@ -702,35 +734,71 @@ function move(id,x,y,pressure=.5){
  let p=fingers.get(id);if(!p)return;
  p.x=clamp(x,18,414);p.y=clamp(y,24,411);p.pressure=pressure;lastAction=Date.now();wake()
 }
+// Fingers bridge the hole in a ring or a gap between pearls. Let a first
+// central press catch a nearby *real* piece if the point test missed it.
+// Never move the pointer itself, snap a drag, or break an empty bag corner.
+function centreContact(x,y){
+ if((x-S/2)**2+(y-S/2)**2>64*64)return null;
+ let edge=52,point=null;
+ for(const z of zones){
+  if(z.burst)continue;
+  const gap=hypot(x-z.x,y-z.y)-min(z.r,z.rY);
+  if(gap<edge){point=z;edge=gap}
+ }
+ if(point||zones.length||!hard)return point;
+ for(const t of scene.tiles){
+  const d=(x-t.cx)**2+(y-t.cy)**2;
+  if(d<edge*edge&&t.state!==2&&scene.data[texel(t.cx,t.cy)+3]>115){
+   point={x:t.cx,y:t.cy};edge=Math.sqrt(d)
+  }
+ }
+ return point
+}
+function pressThrough(p,x,y,now){
+ const before=opened;
+ interact(p,x,y,now,true);
+ if(!opened){
+  const point=centreContact(x,y);
+  if(point)interact(p,point.x,point.y,now,true)
+ }
+ if(before&&opened===before&&(scene.data[texel(x,y)+3]>110||sampleSlimeVel(x,y).depth>.06)){
+  feedback('squeeze')
+ }
+}
 function lift(id,cancel=false){
  let p=fingers.get(id);if(!p)return;
  let now=Date.now();
- if(cancel)pending=[];
+ if(cancel){pending=[];activeUntil=max(activeUntil,now+50)}
  if(!cancel){
  advance(p,now,16);
- if(!p.open&&(index<24||['camera','ramune','jelly','ikura','tanghulu'].includes(mode)||(mode==='melon'&&contactZone(p.x,p.y)?.kind==='ice'))){
- p.depth=max(.54,p.depth);interact(p,p.x,p.y,now,true);
+ if(!p.open){
+ p.depth=max(.54,p.depth);pressThrough(p,p.x,p.y,now);
  indent(p.x,p.y,recipe.radius*1.47,0,0,.65)
  }
+ if(ghosts.length>=5)ghosts.shift();
  ghosts.push({...p,release:now});feedback('release');
  if(recipe&&recipe.hit==='jelly'){if(jellyRipples.length>=6)jellyRipples.shift();jellyRipples.push({x:p.x,y:p.y,age:0,life:560,r0:12,r1:76})}
- if(typeof touchHapticPulse==='function')touchHapticPulse(.18)
  }
  fingers.delete(id);lastMiniDraw=0;lastAction=now;wake()
 }
 function cancelAll(){
- clearAmbientTimer();fingers.clear();ghosts=[];stopFeedback();dxBag=dyBag=angle=shake=0
+ clearAmbientTimer();fingers.clear();ghosts=[];stopFeedback();dxBag=dyBag=angle=shake=pairDistance=stretchStep=lastFrame=0;
+ if(broken)activeUntil=max(activeUntil,Date.now()+60)
 }
 function advance(p,now,dt){
  let age=now-p.born,vx=p.x-p.lx,vy=p.y-p.ly,dist=hypot(vx,vy);
  p.speedX=clamp(vx,-25,25);p.speedY=clamp(vy,-25,25);
- p.drag+=dist;p.depth=clamp(age/recipe.delay+p.drag/38+(p.pressure-.5)*.24,.12,1);
+ p.drag+=dist;
+ // Displace immediately, then yield under sustained pressure or 18–20px of
+ // travel. Keep the distinct stiffness of slower recipes without a dead zone.
+ const reach=clamp(recipe.delay*.69,70,170);
+ p.depth=clamp(.26+age/reach+p.drag/25+(p.pressure-.5)*.29,.2,1);
  let r=recipe.radius;
  if(hard&&!p.cracked&&p.depth>.39&&mode!=='nuts'&&mode!=='snow'){
  splitShell(p.x,p.y,r,.5);p.cracked=true
  }
  if(!p.open&&p.depth>=.99){
- p.open=true;interact(p,p.lx,p.ly,now,true);p.opened=now
+ p.open=true;pressThrough(p,p.lx,p.ly,now);p.opened=now
  }
  if(p.open){
  if(dist>.36){
@@ -752,9 +820,9 @@ function advance(p,now,dt){
  }
  if(dist>.16){
  p.move=now;p.vx+=vx;p.vy+=vy;p.travel=(p.travel||0)+dist;
- let speed=clamp(dist/dt),gap=(hard?107:151)+(level===1?60:0)+noise(p.x/41,p.y/42)*54;
+ let speed=clamp(dist/dt),gap=(hard?84:105)+noise(p.x/41,p.y/42)*28;
  if(now-lastRub>gap-speed*38&&p.travel>10){
- feedback('rub',.18+.44*speed);p.travel=0;lastRub=now
+ feedback('rub',.18+.44*speed,p);p.travel=0;lastRub=now
  }
  }else if(p.open&&now>p.next&&now-p.move>135){
  if(age<(mode==='snow'?3000:1500))feedback('hold');
@@ -763,8 +831,8 @@ function advance(p,now,dt){
  p.lx=p.x;p.ly=p.y
 }
 function update(now,dt){
- let xs=0,ys=0,turn=0,pts=[...fingers.values()],f=1-Math.exp(-dt/77);
- let animate=pts.length||ghosts.length||activeUntil>=now;
+ let xs=0,ys=0,turn=0,pts=[...fingers.values()],f=1-Math.exp(-dt/52);
+ let animate=(pts.length&&now-lastAction<750)||ghosts.length||activeUntil>=now;
  tickFeedback(now);
  for(let p of pts){
  advance(p,now,dt);
@@ -820,7 +888,7 @@ function update(now,dt){
     if(a.fuse>=1){
      let [cr,cg,cb]=parseCssColorRgb(a.color);
      spawnSlimeSpecks(a.x,a.y,cr,cg,cb,2);
-     if(typeof injectColorDrops==='function'&&now-lastFuseInject>55){lastFuseInject=now;injectColorDrops(a.x,a.y,[cr,cg,cb],1,14)}
+     if(typeof injectColorDrops==='function'&&now-lastFuseInject>55){lastFuseInject=now;injectColorDrops(a.x,a.y,[cr,cg,cb],1,14,false)}
      continue
     }
    }
@@ -888,7 +956,7 @@ function update(now,dt){
     }
    }else if(s.tier===1&&s.grind>=1){
     if(typeof injectColorDrops==='function'&&now-lastFuseInject>55){
-     lastFuseInject=now;injectColorDrops(s.x,s.y,[s.cr,s.cg,s.cb],2,16)
+     lastFuseInject=now;injectColorDrops(s.x,s.y,[s.cr,s.cg,s.cb],2,16,false)
     }
     spawnSlimeSpecks(s.x,s.y,s.cr,s.cg,s.cb,4+floor(rand()*3));
     continue
@@ -912,7 +980,7 @@ function update(now,dt){
  }
  if(typeof updateToppings==='function')updateToppings(now,dt,bagged,pts,sampleSlimeVel);
  // Ambient bubbles (ramune/marble fizz, snow, DIY fizzy pouch)
- if(bagged&&(marble||(mode==='snow'&&snowTime)||(diyState.bubbles>0&&(pts.length||now<activeUntil)))){
+ if(bagged&&(now<activeUntil||now-lastAction<950)&&(marble||(mode==='snow'&&snowTime)||diyState.bubbles>0)){
   let gap=marble?95:diyState.bubbles>=2?95:210;
   if(now-lastBubbleSpawn>gap&&bubbles.length<(marble?36:diyState.bubbles>=2?54:24)){
    lastBubbleSpawn=now;
@@ -942,7 +1010,10 @@ function update(now,dt){
   if(bagTearAnim===0&&tornFilm){if(tornFilm.el&&tornFilm.el.dispose)tornFilm.el.dispose();tornFilm=null}
  }
  if(marble){
-  marble.vx+=sin(now*.0019)*.012*h;
+  if(!isMini&&animate&&tilt.enabled){
+   marble.vx+=tilt.x*.48*h;marble.vy+=tilt.y*.48*h
+  }
+  if(animate)marble.vx+=sin(now*.0019)*.012*h;
   marble.vy+=.055*h;
   for(let p of pts){
    let dx=marble.x-p.x,dy=marble.y-p.y,dd=hypot(dx,dy),minD=marble.r+24;
@@ -982,7 +1053,7 @@ function update(now,dt){
  }
  if(animate||pockets.length)moveFluid(now,dt);
  updateWalls(dt);
- if(animate||pockets.length)rebuild(now)
+ if(animate||pockets.length||surfaceKernel?.needsResolve)rebuild(now)
 }
 // Soft foods are sampled through a displacement field. No cells are removed.
 function deform(p,force){
@@ -1201,6 +1272,7 @@ function rebuild(now){
  let f=mode==='bun'?Math.exp(-elapsed/246):mode==='jelly'?Math.exp(-elapsed/215)*cos(elapsed*.022):Math.exp(-elapsed/146)*cos(elapsed*.014);
  deform(p,p.depth*f)
  }
+ if(surfaceKernel){surfaceKernel.paint(now);return}
  if(B===N){rebuildMini(now);return}
  let snow=snowTime?clamp((now-snowTime-105)/570):0;
  let [red,green,blue]=fill;
@@ -1526,9 +1598,24 @@ function membrane(c,now){
 function drawSlimeSpecks(c){
  if(!slimeSpecks.length)return;
  c.save();
- for(let sp of slimeSpecks){
-  c.globalAlpha=sp.alpha;
-  oval(c,sp.x,sp.y,sp.r,sp.r*.88,sp.color)
+ if(!isMini&&c.ellipse){
+  // Neighbouring specks originate from the same shard. Submit each batch
+  // as a single path, even when hundreds of them are moving.
+  let colour;
+  for(const sp of slimeSpecks){
+   if(colour!==sp.color){
+    if(colour)c.fill();
+    c.beginPath();c.fillStyle=colour=sp.color;c.globalAlpha=sp.alpha
+   }
+   c.moveTo(sp.x+sp.r,sp.y);
+   c.ellipse(sp.x,sp.y,sp.r,sp.r*.88,0,0,TAU)
+  }
+  c.fill()
+ }else{
+  for(let sp of slimeSpecks){
+   c.globalAlpha=sp.alpha;
+   oval(c,sp.x,sp.y,sp.r,sp.r*.88,sp.color)
+  }
  }
  c.restore()
 }
@@ -1709,7 +1796,9 @@ function render(c,t,now){
  let kx=(typeof hapticKick!=='undefined')?clamp(hapticKick.x,-5.8,5.8):0;
  let ky=(typeof hapticKick!=='undefined')?clamp(hapticKick.y,-5.8,5.8):0;
  let ks=(typeof hapticKick!=='undefined'&&hapticKick.ring>0)?(1+hapticKick.scale):1;
- c.save();c.translate(216+dxBag+kx+shake*sin(now*.19),216+dyBag+ky+shake*cos(now*.14));c.rotate(angle);
+ const recoil=reduceMotion?0:shake;
+ if(reduceMotion){kx=ky=0;ks=1}
+ c.save();c.translate(216+dxBag+kx+recoil*sin(now*.07),216+dyBag+ky+recoil*cos(now*.054));c.rotate(angle);
  c.scale(ks,ks);
  if(fingers.size>=2){
  let [a,b]=fingers.values(),x=a.x-b.x,y=a.y-b.y;
@@ -1724,7 +1813,8 @@ function render(c,t,now){
  else if(isDarkBg)drawDarkGlow(c,now);
  c.save();
  if(bagged)pressureClip(c)
- c.drawImage((bodyReady&&(broken||fingers.size||ghosts.length))?body.el:scene.food.el,0,0,S,S);
+ const surface=surfaceKernel?.canvas||body.el;
+ c.drawImage((bodyReady&&(broken||fingers.size||ghosts.length))?surface:scene.food.el,0,0,S,S);
  drawSlimeSpecks(c);
  drawStuckShards(c);
  strands(c);
@@ -1750,7 +1840,7 @@ function render(c,t,now){
  if(bagged){
  c.restore();c.save();trace(c,5);c.clip();membrane(c,now);
  for(let p of fingers.values())filmContact(c,p,.21+p.depth*.79);
- for(let p of ghosts)filmContact(c,p,clamp(1-(now-p.release)/410)**2*.93)
+ for(let p of ghosts)if(now-p.release<390)filmContact(c,p,clamp(1-(now-p.release)/410)**2*.93)
  }
  c.restore();
  if(bagged)c.drawImage(scene.film.el,0,0,S,S);
@@ -1803,25 +1893,27 @@ function render(c,t,now){
  }
  if(typeof drawShaker==='function')drawShaker(t,now)
 }
-function isTouchLayerEmpty(now){
- return !fingers.size&&!ghosts.length&&!(typeof hapticKick!=='undefined'&&hapticKick.ring>.05)&&!(typeof activeTopping!=='undefined'&&activeTopping)&&!(typeof shakerState!=='undefined'&&now<shakerState.burstUntil)
-}
 let ticking=false;
 function wake(){clearAmbientTimer();if(!ticking){ticking=true;requestAnimationFrame(frame)}}
-function frame(){
+function frame(timestamp){
  ticking=false;if(!playing())return;
- let now=Date.now(),dt=clamp(now-lastFrame,1,44);lastFrame=now;
+ let now=Date.now(),clock=timestamp||now,elapsed=clock-lastFrame;
+ let dt=elapsed>90||!lastFrame?16.67:clamp(elapsed,1,34);lastFrame=clock;
  let shardsMoving=stuckShards.some(s=>abs(s.vx)+abs(s.vy)>.05);
  let topActive=typeof hasActiveToppings==='function'&&hasActiveToppings();
  let isDarkFrame=typeof darkItems!=='undefined'&&darkItems.has(index);
  let kickActive=typeof hapticKick!=='undefined'&&hapticKick.ring>.04;
- let marbleMoving=!!(marble&&(abs(marble.vx)+abs(marble.vy)>.05));
- let activeMotion=fingers.size||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||jellyRipples.length||cameraFlash>0||bagTearAnim>0||marbleMoving||shardsMoving||topActive||kickActive||now<activeUntil||now-lastAction<1420;
- let ambientOnly=!activeMotion&&(isDarkFrame||mode==='jelly');
+ let marbleMoving=!!(marble&&(abs(marble.vx)+abs(marble.vy)>.1));
+ // Stop painting an unmoving finger once the last hold pulse has passed.
+ // Any pointer or sensor change will schedule a new frame immediately.
+ let pressing=fingers.size&&now-lastAction<(mode==='snow'?3100:1600);
+ let recent=(broken&&now-lastAction<760)||(index>=24&&beatLog.length&&now-beatLog[beatLog.length-1][0]<1100);
+ let activeMotion=pressing||ghosts.length||pending.length||pockets.length||bubbles.length||sparkles.length||jellyRipples.length||cameraFlash>0||bagTearAnim>0||marbleMoving||shardsMoving||topActive||kickActive||now<activeUntil||recent;
+ let ambientOnly=!activeMotion&&!reduceMotion&&(isDarkFrame||mode==='jelly');
  if(activeMotion){
   if(isMini&&now-lastMiniDraw<28){wake();return}
   lastMiniDraw=now;
-  update(now,dt);redraw(now);wake()
+  update(now,dt);redraw(now,elapsed);wake()
  }else if(ambientOnly){
   redraw(now);
   ambientTimer=setTimeout(()=>{ambientTimer=0;if(playing())wake()},isMini?80:55)

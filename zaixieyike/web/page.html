@@ -3,13 +3,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#e5c3a1">
-<meta name="description" content="再捏一颗：暖木桌上的脆皮捏捏模拟器。24 款首弹原版体验，裂壳、流心、慢回弹与 ASMR，可离线安装。">
+<meta name="description" content="暖木桌上的脆皮捏捏。轻敲、捏裂、揉开流心，听不同质地的细碎声。200 款捏捏与 DIY，可离线安装。">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <title>再捏一颗 · 脆皮捏捏</title>
-<link rel="manifest" href="./manifest.webmanifest">
+<script>
+if (/^https?:$/.test(location.protocol)) {
+  const manifest = document.createElement('link');
+  manifest.rel = 'manifest';
+  manifest.href = './manifest.webmanifest';
+  document.head.appendChild(manifest);
+}
+</script>
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <style>/* styles */</style></head>
@@ -44,13 +51,18 @@
 </header>
 <div id="board">
 <canvas id="surface" width="864" height="864" aria-label="按住食物，单指揉捏或双指拉伸" role="application" tabindex="0"></canvas>
-<canvas id="touch" width="864" height="864"></canvas>
 </div>
 <div id="guide">
 <div id="hint" aria-live="polite"></div>
 <div id="pulse" hidden><b>震动节奏</b><canvas width="412" height="56" id="beat"></canvas></div>
 </div>
+<div id="quickTools">
+<button id="soundToggle" type="button" aria-pressed="true" aria-label="音效">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 9q2.5 3 0 6m3-9q5 6 0 12"/><path class="mute" d="m16.5 9.5 5 5m-5 0 5-5"/></svg>
+<span>音效</span>
+</button>
 <button id="moreToggle" type="button" aria-expanded="false" aria-controls="tools"><span class="more-dots" aria-hidden="true">···</span>更多玩法</button>
+</div>
 <div id="toppingBar" hidden aria-label="小料罐选择">
 <div id="toppingChoices" class="top-row" role="group" aria-label="选择小料"></div>
 <div class="top-actions">
@@ -84,6 +96,7 @@
 </main>
 <dialog id="settings" tabindex="-1">
 <h2>手感 · 调馅</h2>
+<div class="dialog-content" id="settingsBody">
 <div class="diy-section">
 <div class="opt-head">调馅配色</div>
 <div class="diy-color-row">
@@ -98,9 +111,17 @@
 </div>
 <div class="opt-line"><span>震动</span><div id="strengths" class="seg" role="group" aria-label="震动强度"></div></div>
 <div id="sound" class="opt-line" role="group" aria-label="揉捏音效"><span>音效</span><div id="soundBtns" class="seg"></div></div>
+<div id="tiltControl" hidden>
+<div class="opt-line"><span>倾斜流心</span><div class="seg">
+<button id="tiltReset" type="button" hidden>校准</button>
+<button id="tiltToggle" type="button" aria-pressed="false" aria-describedby="tiltHelp">开启</button>
+</div></div>
+<p id="tiltHelp" role="status">保持手机静止，开启后轻轻倾斜。仅本次使用。</p>
+</div>
 <div class="opt-block"><div class="opt-head">换线</div><div id="threads" class="chips" role="group" aria-label="封口线样式"></div></div>
 <div class="opt-block"><div class="opt-head">气泡</div><div id="bubbles" class="seg" role="group" aria-label="气泡强度"></div></div>
 <p id="support"></p>
+</div>
 <button id="done" type="button">完成</button>
 </dialog>
 <dialog id="diyStudio" tabindex="-1">
@@ -108,6 +129,7 @@
 <h2>DIY 自己的史莱姆</h2>
 <button id="studioClose" class="studio-x" type="button" aria-label="关闭">×</button>
 </div>
+<div class="dialog-content" id="studioBody">
 <div class="studio-preview-wrap" id="studioPreviewWrap">
 <canvas id="diyPreview" width="320" height="320" aria-label="自制史莱姆预览"></canvas>
 </div>
@@ -121,6 +143,7 @@
 </div>
 <div class="diy-section">
 <div class="opt-head">外层脆皮</div>
+<p class="media-note">配方保存在本机，导入的图片仅本次使用。</p>
 <div class="diy-upload-row">
 <button id="studioShellPick" class="diy-btn" type="button">导入脆皮图片</button>
 <input id="studioShellFile" type="file" accept="image/*" hidden>
@@ -163,6 +186,7 @@
 <div class="opt-block compact-block"><div class="opt-head">换线</div><div id="studioThreads" class="chips" role="group" aria-label="封口线"></div></div>
 <div class="opt-line compact"><span>气泡</span><div id="studioBubbles" class="seg" role="group" aria-label="气泡强度"></div></div>
 </div>
+</div>
 <div class="studio-foot">
 <button id="studioCancel" class="studio-cancel" type="button">取消</button>
 <button id="studioSave" class="studio-save" type="button">做好了 · 开捏</button>
@@ -185,13 +209,16 @@
   }
 })();
 </script>
+<script id="artwork">
+/* artwork */
+</script>
 <script>
 /* game */
 </script>
 <script>
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.NienieNative) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js').catch(function () {});
+    navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).catch(function () {});
   });
 }
 </script>

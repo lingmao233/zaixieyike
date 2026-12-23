@@ -1,0 +1,60 @@
+Browser Chromium 159.0.8154.113
+50 / 200 2.6 seconds
+100 / 200 4.4 seconds
+150 / 200 6.3 seconds
+200 / 200 8.1 seconds
+Engine gpu modes 42 selection (ms) p50/p95 21.5 30.8
+Tap notes Counter({'knock+snap': 59, 'press+cream': 29, 'press+crumb': 25, 'press+snap': 20, 'knock+shell': 12, 'press+juice': 10, 'press+pop': 10, 'knock+crumb': 9, 'press+knock+snap': 6, 'press+shell': 5, 'press+crush': 4, 'knock+knock+snap': 3, 'knock+cream': 2, 'press+knead': 2, 'knock+chip+snap': 2, 'knock+chip+shell': 1, 'knock+juice': 1})
+Errors []
+PASS
+
+Browser WebKit 27.2
+50 / 200 3.8 seconds
+100 / 200 7.4 seconds
+150 / 200 10.4 seconds
+200 / 200 13.4 seconds
+Engine gpu modes 42 selection (ms) p50/p95 49.5 73
+Tap notes Counter({'knock+snap': 59, 'press+cream': 29, 'press+crumb': 25, 'press+snap': 20, 'knock+shell': 12, 'press+juice': 10, 'press+pop': 10, 'knock+crumb': 9, 'press+knock+snap': 6, 'press+shell': 5, 'press+crush': 4, 'knock+knock+snap': 3, 'knock+cream': 2, 'press+knead': 2, 'knock+chip+snap': 2, 'knock+chip+shell': 1, 'knock+juice': 1})
+Errors []
+PASS
+
+Browser Chromium 159.0.8154.113
+50 / 200 2.7 seconds
+100 / 200 4.6 seconds
+150 / 200 6.3 seconds
+200 / 200 8.0 seconds
+Engine wasm modes 42 selection (ms) p50/p95 19.7 31.4
+Tap notes Counter({'knock+snap': 59, 'press+cream': 29, 'press+crumb': 25, 'press+snap': 20, 'knock+shell': 12, 'press+juice': 10, 'press+pop': 10, 'knock+crumb': 9, 'press+knock+snap': 6, 'press+shell': 5, 'press+crush': 4, 'knock+knock+snap': 3, 'knock+cream': 2, 'press+knead': 2, 'knock+chip+snap': 2, 'knock+chip+shell': 1, 'knock+juice': 1})
+Errors []
+PASS
+
+Browser Chromium 159.0.8154.113
+50 / 200 2.7 seconds
+100 / 200 4.5 seconds
+150 / 200 6.4 seconds
+200 / 200 8.1 seconds
+Engine scalar modes 42 selection (ms) p50/p95 19.7 31.5
+Tap notes Counter({'knock+snap': 59, 'press+cream': 29, 'press+crumb': 25, 'press+snap': 20, 'knock+shell': 12, 'press+juice': 10, 'press+pop': 10, 'knock+crumb': 9, 'press+knock+snap': 6, 'press+shell': 5, 'press+crush': 4, 'knock+knock+snap': 3, 'knock+cream': 2, 'press+knead': 2, 'knock+chip+snap': 2, 'knock+chip+shell': 1, 'knock+juice': 1})
+Errors []
+PASS
+
+Browser Chromium 159.0.8154.113
+50 / 200 3.4 seconds
+100 / 200 5.4 seconds
+150 / 200 7.4 seconds
+200 / 200 9.3 seconds
+Engine js modes 42 selection (ms) p50/p95 19.2 31.1
+Tap notes Counter({'knock+snap': 59, 'press+cream': 29, 'press+crumb': 25, 'press+snap': 20, 'knock+shell': 12, 'press+juice': 10, 'press+pop': 10, 'knock+crumb': 9, 'press+knock+snap': 6, 'press+shell': 5, 'press+crush': 4, 'knock+knock+snap': 3, 'knock+cream': 2, 'press+knead': 2, 'knock+chip+snap': 2, 'knock+chip+shell': 1, 'knock+juice': 1})
+Errors []
+PASS
+
+OffscreenCanvas worker on every toy
+Browser Chromium 159.0.8154.113
+50 / 200 2.7 seconds
+100 / 200 4.6 seconds
+150 / 200 6.4 seconds
+200 / 200 8.2 seconds
+Engine gpu modes 42 selection (ms) p50/p95 3.2 7.7
+Tap notes Counter({'knock+snap': 59, 'press+cream': 29, 'press+crumb': 25, 'press+snap': 20, 'knock+shell': 12, 'press+juice': 10, 'press+pop': 10, 'knock+crumb': 9, 'press+knock+snap': 6, 'press+shell': 5, 'press+crush': 4, 'knock+knock+snap': 3, 'knock+cream': 2, 'press+knead': 2, 'knock+chip+snap': 2, 'knock+chip+shell': 1, 'knock+juice': 1})
+Errors []
+PASS

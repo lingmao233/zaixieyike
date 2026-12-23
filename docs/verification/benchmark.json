@@ -1,0 +1,817 @@
+{
+  "baseline": "5036802c0c81cb531f2e758822e8374641fa5986",
+  "baselineHtml": "b3ae41a47660aa61ff75268fc729739f6290022c59f3cbcb22cf977d415389e9",
+  "html": "ec654ab0a07be0aa8f30df6ab599873f09828b3b0abf469c9ffa369008171bda",
+  "tests": {
+    "chromium4": {
+      "previous": {
+        "browser": "Chromium",
+        "version": "159.0.8154.113",
+        "viewport": [
+          390,
+          664,
+          3
+        ],
+        "emulation": "Playwright iPhone 13",
+        "duration": 3000,
+        "cpu": 4,
+        "samples": [
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 97.2,
+            "frames": 42,
+            "fps": 13.7,
+            "frame": {
+              "p50": 70.2,
+              "p95": 86.9,
+              "max": 133
+            },
+            "work": {
+              "p50": 67.2,
+              "p95": 84,
+              "max": 91.8
+            },
+            "rebuild": {
+              "p50": 39.5,
+              "p95": 42.7,
+              "max": 45.3
+            }
+          },
+          {
+            "id": 1,
+            "mode": "bar",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 327,
+            "frames": 47,
+            "fps": 15.6,
+            "frame": {
+              "p50": 65.6,
+              "p95": 83.1,
+              "max": 101.3
+            },
+            "work": {
+              "p50": 61.3,
+              "p95": 78.5,
+              "max": 99.1
+            },
+            "rebuild": {
+              "p50": 32.8,
+              "p95": 42.6,
+              "max": 44.6
+            }
+          },
+          {
+            "id": 10,
+            "mode": "curd",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 239.3,
+            "frames": 63,
+            "fps": 20.7,
+            "frame": {
+              "p50": 49.4,
+              "p95": 53.2,
+              "max": 59.8
+            },
+            "work": {
+              "p50": 47.7,
+              "p95": 51.2,
+              "max": 57.1
+            },
+            "rebuild": {
+              "p50": 33.3,
+              "p95": 35.6,
+              "max": 47.1
+            }
+          },
+          {
+            "id": 25,
+            "mode": "snow",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 239.1,
+            "frames": 40,
+            "fps": 13.3,
+            "frame": {
+              "p50": 69.5,
+              "p95": 97.2,
+              "max": 187.6
+            },
+            "work": {
+              "p50": 67.4,
+              "p95": 95.3,
+              "max": 184.7
+            },
+            "rebuild": {
+              "p50": 54.3,
+              "p95": 77.3,
+              "max": 175.2
+            }
+          },
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 74.2,
+            "frames": 44,
+            "fps": 14.5,
+            "frame": {
+              "p50": 65,
+              "p95": 81.4,
+              "max": 177.5
+            },
+            "work": {
+              "p50": 62.4,
+              "p95": 76.7,
+              "max": 78.5
+            },
+            "rebuild": {
+              "p50": 39.4,
+              "p95": 42.2,
+              "max": 43.8
+            }
+          }
+        ]
+      },
+      "current": {
+        "browser": "Chromium",
+        "version": "159.0.8154.113",
+        "viewport": [
+          390,
+          664,
+          3
+        ],
+        "emulation": "Playwright iPhone 13",
+        "duration": 3000,
+        "cpu": 4,
+        "samples": [
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "WebGL2",
+            "canvas": 864,
+            "selection": 7.6,
+            "frames": 203,
+            "fps": 67.5,
+            "frame": {
+              "p50": 14.6,
+              "p95": 17.3,
+              "max": 27.5
+            },
+            "work": {
+              "p50": 12.5,
+              "p95": 15.1,
+              "max": 25.6
+            },
+            "rebuild": {
+              "p50": 3,
+              "p95": 3.6,
+              "max": 6
+            }
+          },
+          {
+            "id": 1,
+            "mode": "bar",
+            "backend": "WebGL2",
+            "canvas": 864,
+            "selection": 40.4,
+            "frames": 212,
+            "fps": 70.5,
+            "frame": {
+              "p50": 13,
+              "p95": 21.8,
+              "max": 46.4
+            },
+            "work": {
+              "p50": 11,
+              "p95": 14.4,
+              "max": 44.8
+            },
+            "rebuild": {
+              "p50": 2.4,
+              "p95": 3.3,
+              "max": 17.6
+            }
+          },
+          {
+            "id": 10,
+            "mode": "curd",
+            "backend": "WebGL2",
+            "canvas": 864,
+            "selection": 114.6,
+            "frames": 280,
+            "fps": 93.1,
+            "frame": {
+              "p50": 10.5,
+              "p95": 12.8,
+              "max": 28.2
+            },
+            "work": {
+              "p50": 9,
+              "p95": 11.1,
+              "max": 21.5
+            },
+            "rebuild": {
+              "p50": 2.6,
+              "p95": 3.2,
+              "max": 19.3
+            }
+          },
+          {
+            "id": 25,
+            "mode": "snow",
+            "backend": "WebGL2",
+            "canvas": 864,
+            "selection": 166.1,
+            "frames": 243,
+            "fps": 80.8,
+            "frame": {
+              "p50": 11.6,
+              "p95": 17.4,
+              "max": 45.8
+            },
+            "work": {
+              "p50": 9.6,
+              "p95": 11.8,
+              "max": 43
+            },
+            "rebuild": {
+              "p50": 3.1,
+              "p95": 3.7,
+              "max": 40.7
+            }
+          },
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "WebGL2",
+            "canvas": 864,
+            "selection": 101.2,
+            "frames": 184,
+            "fps": 61.1,
+            "frame": {
+              "p50": 14.6,
+              "p95": 22.7,
+              "max": 129.8
+            },
+            "work": {
+              "p50": 12.3,
+              "p95": 15.1,
+              "max": 128.1
+            },
+            "rebuild": {
+              "p50": 3.1,
+              "p95": 3.7,
+              "max": 126.7
+            }
+          }
+        ]
+      }
+    },
+    "chromium": {
+      "previous": {
+        "browser": "Chromium",
+        "version": "159.0.8154.113",
+        "viewport": [
+          390,
+          664,
+          3
+        ],
+        "emulation": "Playwright iPhone 13",
+        "duration": 3000,
+        "cpu": 1,
+        "samples": [
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 36.1,
+            "frames": 203,
+            "fps": 67.5,
+            "frame": {
+              "p50": 14.5,
+              "p95": 16.5,
+              "max": 98.7
+            },
+            "work": {
+              "p50": 14,
+              "p95": 15.8,
+              "max": 16.7
+            },
+            "rebuild": {
+              "p50": 9.8,
+              "p95": 11.2,
+              "max": 12.2
+            }
+          },
+          {
+            "id": 1,
+            "mode": "bar",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 274.1,
+            "frames": 243,
+            "fps": 81,
+            "frame": {
+              "p50": 11.7,
+              "p95": 15.7,
+              "max": 41.7
+            },
+            "work": {
+              "p50": 11.2,
+              "p95": 13.6,
+              "max": 41.3
+            },
+            "rebuild": {
+              "p50": 6.9,
+              "p95": 8.2,
+              "max": 37.4
+            }
+          },
+          {
+            "id": 10,
+            "mode": "curd",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 131,
+            "frames": 291,
+            "fps": 96.8,
+            "frame": {
+              "p50": 10.8,
+              "p95": 11.9,
+              "max": 15.4
+            },
+            "work": {
+              "p50": 10.5,
+              "p95": 11.5,
+              "max": 12.4
+            },
+            "rebuild": {
+              "p50": 8,
+              "p95": 8.8,
+              "max": 10.2
+            }
+          },
+          {
+            "id": 25,
+            "mode": "snow",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 131.7,
+            "frames": 195,
+            "fps": 64.7,
+            "frame": {
+              "p50": 14.4,
+              "p95": 18.9,
+              "max": 87.8
+            },
+            "work": {
+              "p50": 14.1,
+              "p95": 17.3,
+              "max": 87.3
+            },
+            "rebuild": {
+              "p50": 11.6,
+              "p95": 14.5,
+              "max": 85.4
+            }
+          },
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 25.5,
+            "frames": 207,
+            "fps": 68.8,
+            "frame": {
+              "p50": 14.2,
+              "p95": 16,
+              "max": 145.1
+            },
+            "work": {
+              "p50": 13.7,
+              "p95": 15.2,
+              "max": 19.7
+            },
+            "rebuild": {
+              "p50": 9.8,
+              "p95": 10.8,
+              "max": 12.7
+            }
+          }
+        ]
+      },
+      "current": {
+        "browser": "Chromium",
+        "version": "159.0.8154.113",
+        "viewport": [
+          390,
+          664,
+          3
+        ],
+        "emulation": "Playwright iPhone 13",
+        "duration": 3000,
+        "cpu": 1,
+        "samples": [
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "WebGL2",
+            "canvas": 864,
+            "selection": 1.5,
+            "frames": 429,
+            "fps": 142.8,
+            "frame": {
+              "p50": 6.9,
+              "p95": 8.4,
+              "max": 14.4
+            },
+            "work": {
+              "p50": 4.2,
+              "p95": 5.3,
+              "max": 6.9
+            },
+            "rebuild": {
+              "p50": 1.1,
+              "p95": 1.6,
+              "max": 3.8
+            }
+          },
+          {
+            "id": 1,
+            "mode": "bar",
+            "backend": "WebGL2",
+            "canvas": 864,
+            "selection": 10.3,
+            "frames": 431,
+            "fps": 143.4,
+            "frame": {
+              "p50": 7,
+              "p95": 8.1,
+              "max": 15.1
+            },
+            "work": {
+              "p50": 3.5,
+              "p95": 4.3,
+              "max": 10
+            },
+            "rebuild": {
+              "p50": 0.9,
+              "p95": 1.2,
+              "max": 7.9
+            }
+          },
+          {
+            "id": 10,
+            "mode": "curd",
+            "backend": "WebGL2",
+            "canvas": 864,
+            "selection": 22.9,
+            "frames": 432,
+            "fps": 143.7,
+            "frame": {
+              "p50": 6.9,
+              "p95": 8,
+              "max": 13.5
+            },
+            "work": {
+              "p50": 2.6,
+              "p95": 3.3,
+              "max": 5.7
+            },
+            "rebuild": {
+              "p50": 1,
+              "p95": 1.5,
+              "max": 5.3
+            }
+          },
+          {
+            "id": 25,
+            "mode": "snow",
+            "backend": "WebGL2",
+            "canvas": 864,
+            "selection": 35.9,
+            "frames": 419,
+            "fps": 139.4,
+            "frame": {
+              "p50": 7,
+              "p95": 7.6,
+              "max": 51.1
+            },
+            "work": {
+              "p50": 2.8,
+              "p95": 3.3,
+              "max": 41.2
+            },
+            "rebuild": {
+              "p50": 1.2,
+              "p95": 1.5,
+              "max": 40.6
+            }
+          },
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "WebGL2",
+            "canvas": 864,
+            "selection": 22.8,
+            "frames": 409,
+            "fps": 136.2,
+            "frame": {
+              "p50": 6.9,
+              "p95": 8.2,
+              "max": 132.4
+            },
+            "work": {
+              "p50": 4,
+              "p95": 4.7,
+              "max": 124.3
+            },
+            "rebuild": {
+              "p50": 1,
+              "p95": 1.5,
+              "max": 124.1
+            }
+          }
+        ]
+      }
+    },
+    "webkit": {
+      "previous": {
+        "browser": "WebKit",
+        "version": "27.2",
+        "viewport": [
+          390,
+          664,
+          3
+        ],
+        "emulation": "Playwright iPhone 13",
+        "duration": 3000,
+        "cpu": 1,
+        "samples": [
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 145,
+            "frames": 44,
+            "fps": 14.5,
+            "frame": {
+              "p50": 69,
+              "p95": 77,
+              "max": 79
+            },
+            "work": {
+              "p50": 12,
+              "p95": 16,
+              "max": 38
+            },
+            "rebuild": {
+              "p50": 8,
+              "p95": 9,
+              "max": 37
+            }
+          },
+          {
+            "id": 1,
+            "mode": "bar",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 123,
+            "frames": 45,
+            "fps": 15,
+            "frame": {
+              "p50": 67,
+              "p95": 80,
+              "max": 101
+            },
+            "work": {
+              "p50": 10,
+              "p95": 15,
+              "max": 56
+            },
+            "rebuild": {
+              "p50": 7,
+              "p95": 9,
+              "max": 36
+            }
+          },
+          {
+            "id": 10,
+            "mode": "curd",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 107,
+            "frames": 48,
+            "fps": 16,
+            "frame": {
+              "p50": 62,
+              "p95": 72,
+              "max": 88
+            },
+            "work": {
+              "p50": 10,
+              "p95": 13,
+              "max": 44
+            },
+            "rebuild": {
+              "p50": 7,
+              "p95": 11,
+              "max": 41
+            }
+          },
+          {
+            "id": 25,
+            "mode": "snow",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 109,
+            "frames": 39,
+            "fps": 12.9,
+            "frame": {
+              "p50": 75,
+              "p95": 128,
+              "max": 140
+            },
+            "work": {
+              "p50": 17,
+              "p95": 72,
+              "max": 99
+            },
+            "rebuild": {
+              "p50": 15,
+              "p95": 59,
+              "max": 97
+            }
+          },
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "JS",
+            "canvas": 864,
+            "selection": 156,
+            "frames": 46,
+            "fps": 15.3,
+            "frame": {
+              "p50": 66,
+              "p95": 74,
+              "max": 77
+            },
+            "work": {
+              "p50": 12,
+              "p95": 14,
+              "max": 17
+            },
+            "rebuild": {
+              "p50": 8,
+              "p95": 9,
+              "max": 10
+            }
+          }
+        ]
+      },
+      "current": {
+        "browser": "WebKit",
+        "version": "27.2",
+        "viewport": [
+          390,
+          664,
+          3
+        ],
+        "emulation": "Playwright iPhone 13",
+        "duration": 3000,
+        "cpu": 1,
+        "samples": [
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "WebGL2",
+            "canvas": 432,
+            "selection": 1,
+            "frames": 93,
+            "fps": 30.9,
+            "frame": {
+              "p50": 31,
+              "p95": 45,
+              "max": 52
+            },
+            "work": {
+              "p50": 3,
+              "p95": 5,
+              "max": 12
+            },
+            "rebuild": {
+              "p50": 1,
+              "p95": 1,
+              "max": 1
+            }
+          },
+          {
+            "id": 1,
+            "mode": "bar",
+            "backend": "WebGL2",
+            "canvas": 432,
+            "selection": 88,
+            "frames": 94,
+            "fps": 31.3,
+            "frame": {
+              "p50": 31,
+              "p95": 44,
+              "max": 65
+            },
+            "work": {
+              "p50": 2,
+              "p95": 4,
+              "max": 19
+            },
+            "rebuild": {
+              "p50": 0,
+              "p95": 1,
+              "max": 5
+            }
+          },
+          {
+            "id": 10,
+            "mode": "curd",
+            "backend": "WebGL2",
+            "canvas": 432,
+            "selection": 63,
+            "frames": 98,
+            "fps": 32.5,
+            "frame": {
+              "p50": 30,
+              "p95": 41,
+              "max": 44
+            },
+            "work": {
+              "p50": 2,
+              "p95": 3,
+              "max": 6
+            },
+            "rebuild": {
+              "p50": 0,
+              "p95": 1,
+              "max": 5
+            }
+          },
+          {
+            "id": 25,
+            "mode": "snow",
+            "backend": "WebGL2",
+            "canvas": 432,
+            "selection": 74,
+            "frames": 90,
+            "fps": 30,
+            "frame": {
+              "p50": 33,
+              "p95": 42,
+              "max": 54
+            },
+            "work": {
+              "p50": 2,
+              "p95": 3,
+              "max": 16
+            },
+            "rebuild": {
+              "p50": 1,
+              "p95": 1,
+              "max": 5
+            }
+          },
+          {
+            "id": 0,
+            "mode": "egg",
+            "backend": "WebGL2",
+            "canvas": 432,
+            "selection": 105,
+            "frames": 93,
+            "fps": 30.8,
+            "frame": {
+              "p50": 32,
+              "p95": 45,
+              "max": 51
+            },
+            "work": {
+              "p50": 2,
+              "p95": 4,
+              "max": 12
+            },
+            "rebuild": {
+              "p50": 0,
+              "p95": 1,
+              "max": 4
+            }
+          }
+        ]
+      }
+    }
+  }
+}

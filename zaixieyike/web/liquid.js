@@ -1,10 +1,10 @@
 // Liquid is stored as finite parcels. Only a newly opened pocket releases more.
 // A smooth surface is reconstructed from the parcels after the contact solve.
-const N=216,NN=N*N,field=()=>new Float32Array(NN);
-const stain=field(),depth=field(),mixing=field(),foam=field(),gloss=field();
-const velX=field(),velY=field(),foamBase=field(),glossBase=field();
-const mixR=field(),mixG=field(),mixB=field();
-const stainR=field(),stainG=field(),stainB=field();
+const N=216,NN=N*N,field=name=>gridBuffer(name,Float32Array,NN);
+const stain=field('stain'),depth=field('depth'),mixing=field('mixing'),foam=field('foam'),gloss=field('gloss');
+const velX=field('velX'),velY=field('velY'),foamBase=field(),glossBase=field();
+const mixR=field('mixR'),mixG=field('mixG'),mixB=field('mixB');
+const stainR=field('stainR'),stainG=field('stainG'),stainB=field('stainB');
 const _svOut={vx:0,vy:0,depth:0};
 for(let y=0,k=0;y<N;y++)for(let x=0;x<N;x++,k++){
  foamBase[k]=noise(x*.09,y*.08)*.105+noise(x*.35,y*.41)*.032;
@@ -118,7 +118,7 @@ function parcel(x,y,r,dir,speed,rgb){
  let p={x,y,r,vx:cos(dir)*speed,vy:sin(dir)*speed,m:range(.1,1),age:0,cr,cg,cb};
  confine(p,r*.55,0);drops.push(p)
 }
-function injectColorDrops(x,y,rgb,count=10,radius=24){
+function injectColorDrops(x,y,rgb,count=10,radius=24,flush=true){
  if(!rgb||rgb.length<3||!count)return;
  let overflow=drops.length+count-MAX_DROPS;
  if(overflow>0)drops.splice(0,overflow);
@@ -128,7 +128,7 @@ function injectColorDrops(x,y,rgb,count=10,radius=24){
   parcel(ox,oy,rr,dir,sp,rgb)
  }
  activeUntil=max(activeUntil,Date.now()+2200);
- if(drops.length)drawSurface(1)
+ if(flush&&drops.length)drawSurface(1)
 }
 function drawSurface(step){
  depth.fill(0);mixing.fill(0);mixR.fill(0);mixG.fill(0);mixB.fill(0);velX.fill(0);velY.fill(0);
@@ -140,6 +140,10 @@ function drawSurface(step){
  let cx=p.x*.5,cy=p.y*.5,fromX=max(1,floor(cx-rx)),toX=min(N-2,Math.ceil(cx+rx)),fromY=max(1,floor(cy-ry)),toY=min(N-2,Math.ceil(cy+ry));
  let pvx=p.vx,pvy=p.vy,pcr=p.cr,pcg=p.cg,pcb=p.cb,pm=p.m;
  let wave=.82*(1+.048*sin(p.age*.0065+pm*6.283)*(abs(pvx)+abs(pvy)>.12?1:.35));
+ if(surfaceKernel){
+  surfaceKernel.splat(cx,cy,rx,ry,wave,pvx,pvy,pm,pcr,pcg,pcb);
+  continue
+ }
  for(let j=fromY;j<=toY;j++){
  let dyN=(j-cy)*invRy,w=1-dyN*dyN;
  for(let i=fromX,k=j*N+i;i<=toX;i++,k++){
@@ -178,13 +182,16 @@ function moveFluid(now,ms){
  let rangeSqMul=visc===0?4.6:visc===2?6.4:5.5,rangeMul=sqrt(rangeSqMul);
  let friction=Math.pow(frBase+.09*flow,step);
  let grav=(unbagged?.075:.137)*flow*gravMul*step;
+ const tiltForce=!mini&&tilt.enabled?step*(.28+.28*flow)*gravMul:0;
+ const gx=tiltForce?tilt.x*tiltForce:0,gy=tiltForce?tilt.y*tiltForce:0;
  let fGrip=visc===2?.62:.54;
  let maxV=0,minAge=1e9,hadPockets=pockets.length>0;
  for(let a of drops){
  a.age+=ms;
  if(a.age<minAge)minAge=a.age;
  a.vx*=friction;a.vy*=friction;
- a.vy+=grav*clamp(1-a.age/1150);
+ a.vx+=gx;
+ a.vy+=gy+grav*clamp(1-a.age/1150);
  for(let p of fingers.values()){
  let x=a.x-p.x,y=a.y-p.y,d=sqrt(x*x+y*y)+.04,q=clamp(1-d/93);
  let eff=q*q*(.35+flow*.58)/step;
@@ -223,6 +230,7 @@ function moveFluid(now,ms){
  drawSurface(step);
  // A thin coating sticks to the food, bridging separated streams.
  let memory=(({egg:.38,peach:.41,berries:.39,potato:.3,chicken:.42,tanghulu:.36,melon:.38,ikura:.34,cornrib:.35,taro:.44,ramune:.28,jelly:.32})[mode]||.17)*memMul;
+ if(surfaceKernel){surfaceKernel.coat(memory,step);return}
  for(let j=20;j<N-18;j++)for(let k=j*N+16;k<(j+1)*N-16;k++){
  let prev=stain[k],z=depth[k];
  if(z===0&&prev===0)continue;

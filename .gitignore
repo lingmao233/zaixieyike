@@ -1,6 +1,9 @@
 # Local-only working material (never upload)
 _research/
 _tools/
+artifacts/
+__pycache__/
+*.py[cod]
 AGENTS.md
 online/
 

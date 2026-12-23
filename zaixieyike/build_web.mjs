@@ -1,4 +1,4 @@
-// Build the single-file web game from web/ sources, audio/ WAVs and pwa/ assets.
+// Build the single-file web game from web/ sources, foley/ WAVs and pwa/ assets.
 // Adapted from Tyler-Ruiche/zainieyike's build.mjs: web-only, no ffmpeg / mini-game jobs needed.
 import { existsSync, mkdirSync, readFileSync, readdirSync, copyFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -8,48 +8,46 @@ const here = dirname(fileURLToPath(import.meta.url));
 process.chdir(here);
 
 const read = (f) => readFileSync('web/' + f, 'utf8');
-const recordings = {}, durations = {}, files = new Map();
+const recordings = {}, durations = {}, takes = {};
 
-for (const name of readdirSync('audio').filter((f) => f.endsWith('.wav')).sort()) {
-  const data = readFileSync('audio/' + name), id = name.slice(0, -4);
+for (const name of readdirSync('foley').filter((f) => f.endsWith('.wav')).sort()) {
+  const data = readFileSync('foley/' + name), id = name.slice(0, -4);
   if (
     data.toString('ascii', 0, 4) !== 'RIFF' || data.toString('ascii', 36, 40) !== 'data' ||
     data.readUInt16LE(20) !== 1 || data.readUInt16LE(22) !== 1 || data.readUInt32LE(24) !== 22050 ||
     data.readUInt16LE(34) !== 16 || data.readUInt32LE(40) !== data.length - 44
   ) throw Error('Invalid WAV: ' + name);
-  files.set(name, data);
+  const match = /^([a-z]+)(\d+)$/.exec(id);
+  if (!match) throw Error('Invalid take name: ' + name);
+  (takes[match[1]] ??= []).push(id);
   recordings[id] = data.subarray(44).toString('base64');
   // 22050 Hz * 2 bytes per sample = 44100 bytes per second
   durations[id] = Math.ceil(((data.length - 44) * 1000) / 44100);
 }
 
-const extraKeys = ['catalogExtra1.js', 'catalogExtra2.js', 'catalogExtra3.js', 'catalogExtra4.js', 'catalogExtra5.js', 'catalogExtra6.js', 'extraArtLib.js'].flatMap((f) =>
-  Array.from(read(f).matchAll(/(?:hit|rub)\s*:\s*['"](\w+)['"]/g), (m) => m[1])
-);
-const requiredSounds = new Set([
-  'down', 'up',
-  ...Array.from(read('materials.js').matchAll(/\['\w+','(\w+)','(\w+)',\d+,/g), (m) => m.slice(1)).flat(),
-  ...extraKeys,
-]);
-for (const key of requiredSounds) {
-  if (!recordings[key] || !recordings[key + '1']) throw Error('Missing sound ' + key);
-}
-// New Seedance Sound Workshop layers (task #42 crack, #43 squish) used by feedback.js.
-for (const key of ['crisp', 'squishy']) {
-  if (!recordings[key] || !recordings[key + '1']) throw Error('Missing new sound ' + key);
+for (const key of ['knock','press','shell','snap','chip','crush','crumb','knead','cream','pop','juice','lift','bag']) {
+  if (!(takes[key]?.length >= 2)) throw Error('Missing foley takes: ' + key);
 }
 
 function assemble(names) {
-  return 'const soundLength=' + JSON.stringify(durations) + ';\n' + names.map((f) => read(f + '.js')).join('\n')
-    .replace('/* recordings */ {}', () => JSON.stringify(recordings));
+  return 'const foleyTakes=' + JSON.stringify(takes) + ',soundLength=' + JSON.stringify(durations) + ';\n' + names.map((f) => read(f + '.js')).join('\n')
+    .replace('/* recordings */ {}', () => JSON.stringify(recordings))
+    .replace("/* surface.frag */ ''", () => JSON.stringify(readFileSync('renderer/surface.frag','utf8').replace(/\r\n/g,'\n')))
+    .replace("/* surface-simd.wasm */ ''", () => JSON.stringify(readFileSync('renderer/surface-simd.wasm').toString('base64')))
+    .replace("/* surface.wasm */ ''", () => JSON.stringify(readFileSync('renderer/surface.wasm').toString('base64')));
 }
 
-const shared = ['art', 'diyMedia', 'food', 'materials', 'extraArtLib', 'catalogExtra1', 'catalogExtra2', 'catalogExtra3', 'catalogExtra4', 'catalogExtra5', 'catalogExtra6', 'liquid', 'toppings'];
+// Keep one copy of the drawing code. The optional preloader can use it in
+// an isolated OffscreenCanvas worker without a second bundle or any I/O.
+const artNames = ['art', 'diyMedia', 'food', 'materials', 'extraArtLib', 'catalogExtra1', 'catalogExtra2', 'catalogExtra3', 'catalogExtra4', 'catalogExtra5', 'catalogExtra6'];
+const artwork = artNames.map(f => read(f + '.js')).join('\n');
+const shared = ['glSurface', 'surface', 'liquid', 'toppings'];
 // Upstream analytics.js is deliberately not bundled: it beacons to an external counter service.
 // This personal build has to stay fully offline and must make zero third-party requests.
-const web = assemble(['browser', ...shared, 'samples', 'feedback', 'physics', 'game']);
+const web = assemble(['browser', ...shared, 'samples', 'playback', 'feedback', 'physics', 'tilt', 'preload', 'game']);
 const html = read('page.html')
   .replace('/* styles */', () => read('ui.css'))
+  .replace('/* artwork */', () => "'use strict';\n" + artwork)
   .replace('/* game */', () => "'use strict';\n" + web)
   .replace(/\r\n/g, '\n');
 
@@ -57,13 +55,16 @@ const dist = resolve('..', 'dist');
 mkdirSync(dist, { recursive: true });
 writeFileSync(join(dist, 'index.html'), html);
 writeFileSync('index.html', html);
+// GitHub Pages serves the repository root. Keep all entry points in sync.
+writeFileSync(join('..', 'index.html'), html);
 
 let copied = 0;
 if (existsSync('pwa')) {
   for (const f of readdirSync('pwa')) {
     if (!f.endsWith('.png') && !f.endsWith('.webmanifest') && !f.endsWith('.js')) continue;
     copyFileSync(join('pwa', f), join(dist, f));
+    copyFileSync(join('pwa', f), join('..', f));
     copied++;
   }
 }
-console.log(JSON.stringify({ bytes: Buffer.byteLength(html), sounds: files.size, copiedPwaAssets: copied, dist }, null, 2));
+console.log(JSON.stringify({ bytes: Buffer.byteLength(html), sounds: Object.keys(recordings).length, copiedPwaAssets: copied, dist }, null, 2));

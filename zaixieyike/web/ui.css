@@ -12,7 +12,7 @@ button:active{scale:.93;filter:brightness(.95)}
 :focus-visible{outline:3px solid var(--green);outline-offset:2px}
 body.dark :focus-visible{outline-color:#6be8f2}
 svg{width:1.2em;height:1.2em;stroke:currentColor;fill:none;stroke-width:2.15;stroke-linejoin:round;stroke-linecap:round;color:var(--green)}
-.round,#tools button,footer button,#done,#studioSave,#moreToggle{border-radius:100vmax;border:1px solid var(--line);background:linear-gradient(150deg,#fffef8,#fff5dc);box-shadow:0 1cqw 1cqw #65310c36,inset 0 1px 1px white,0 .25cqw .3cqw #7948212e}
+.round,#tools button,footer button,#done,#studioSave,#quickTools{border-radius:100vmax;border:1px solid var(--line);background:linear-gradient(150deg,#fffef8,#fff5dc);box-shadow:0 1cqw 1cqw #65310c36,inset 0 1px 1px white,0 .25cqw .3cqw #7948212e}
 .round{width:12.4cqw;height:12.4cqw;flex:none;flex-direction:column;font-weight:700;font-size:2.9cqw;gap:.1cqw;line-height:1.1}
 .round svg{width:5.4cqw;height:5.4cqw}
 #buzz[aria-pressed=false]{opacity:.69}
@@ -38,7 +38,6 @@ h1.xlong{font-size:5cqw}
 #board:active{cursor:grabbing}
 #play.topping-open #board{cursor:crosshair;width:88%;left:6%;top:38.4%}
 #board canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
-#touch{pointer-events:none}
 #guide{position:absolute;left:7%;right:7%;top:74.2%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:1.4cqw;font-size:3.9cqw;color:#50321c;font-weight:600;text-align:center;pointer-events:none;transition:opacity .2s ease}
 #play.topping-open #guide{opacity:0}
 .extra #guide{font-size:4.25cqw}
@@ -72,9 +71,17 @@ h1.xlong{font-size:5cqw}
 #topBtn[aria-pressed=true] svg{color:#fffcf1}
 
 /* Community tools stay one tap away without turning the original first screen into a toolbar. */
-#moreToggle{position:absolute;left:50%;bottom:16.1%;transform:translateX(-50%);height:8.2cqw;padding:0 3.2cqw;gap:.9cqw;font-size:2.85cqw;font-weight:700;color:#5f422c;background:linear-gradient(150deg,#fffdf4e6,#fff3d8d9);box-shadow:0 .6cqw 1.2cqw #65310c24,inset 0 1px 1px #fff;backdrop-filter:blur(5px);z-index:8;letter-spacing:.03em;white-space:nowrap}
+#quickTools{position:absolute;left:50%;top:82.5%;transform:translate(-50%,-50%);display:flex;align-items:center;background:linear-gradient(150deg,#fffdf4ed,#fff3d8e6);box-shadow:0 .6cqw 1.2cqw #65310c24,inset 0 1px 1px #fff;z-index:8;color:#5f422c}
+#quickTools button{height:8.6cqw;padding:0 3.4cqw;gap:1.2cqw;font-size:3cqw;font-weight:700;letter-spacing:.03em;white-space:nowrap;border-radius:999px}
+#quickTools::before{content:"";height:4cqw;width:1px;background:currentColor;opacity:.23;order:1}
+#quickTools #moreToggle{order:2;padding-left:2.6cqw}
+#soundToggle svg{height:4.4cqw;width:4.4cqw}
+#soundToggle[aria-pressed=true] .mute,#soundToggle[aria-pressed=false] .waves{display:none}
+#soundToggle[aria-pressed=false] svg{color:var(--stamp)}
+#play.dark #soundToggle[aria-pressed=false] svg{color:#ffb09e}
+#play.tools-open #quickTools{display:none}
 #moreToggle .more-dots{color:var(--green);font:900 3.7cqw/1 var(--song);letter-spacing:.07em;transform:translateY(-.28cqw)}
-#play.dark #moreToggle{background:linear-gradient(155deg,rgba(44,58,92,.8),rgba(22,30,52,.86));border-color:rgba(107,232,242,.34);color:#e9fbff;box-shadow:0 1cqw 2.4cqw rgba(0,0,0,.44),inset 0 1px 0 rgba(190,248,255,.2)}
+#play.dark #quickTools{background:linear-gradient(155deg,rgba(44,58,92,.8),rgba(22,30,52,.86));border-color:rgba(107,232,242,.34);color:#e9fbff;box-shadow:0 1cqw 2.4cqw rgba(0,0,0,.44),inset 0 1px 0 rgba(190,248,255,.2)}
 #play.dark #moreToggle .more-dots{color:#6be8f2}
 
 footer{left:10%;right:10%;bottom:3.2%;font-weight:700;font-size:4.55cqw}
@@ -158,6 +165,11 @@ body.dark #toast{background:rgba(19,28,46,.92);color:#e9fbff;border:1px solid rg
 
 /* Shared Dialog Styles */
 dialog{width:min(90vw,394px);max-height:87dvh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;background:var(--cream);color:var(--ink);border:1px solid #b2804e44;border-radius:24px;padding:18px 17px 16px;box-shadow:0 15px 40px #4529134d}
+dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+dialog .dialog-content{min-height:0;overflow:auto;overscroll-behavior:contain;margin:0 -6px;padding:1px 6px;scrollbar-width:thin}
+#settings h2,#done,.studio-head,.studio-foot{flex:none}
+dialog .media-note{font-size:11.5px;margin:0 0 8px}
+dialog #toast{top:6%;max-width:82vw}
 dialog:focus{outline:none}
 dialog::backdrop{background:#2d1a0a66;backdrop-filter:blur(5px)}
 dialog h2{font-size:21px;text-align:center;margin-bottom:12px}
@@ -194,7 +206,7 @@ dialog h2{font-size:21px;text-align:center;margin-bottom:12px}
 .chip-line{width:12px;height:4.5px;border-radius:3px;display:inline-block;border:1px solid #0000001a}
 .chip-btn.active,.chip-btn[aria-pressed=true]{color:#fff;background:var(--green);border-color:var(--green)}
 dialog p{font-size:12px;line-height:1.45;color:#775942;margin:10px 0 12px}
-#done{height:42px;width:100%;font-size:15.5px;font-weight:700}
+#done{margin-top:8px;height:44px;width:100%;font-size:15.5px;font-weight:700}
 
 /* Standalone DIY Studio Modal */
 .studio-head{position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
@@ -252,5 +264,75 @@ footer button{height:11.4cqw}
  .round{min-width:48px;min-height:48px}
  footer button{height:max(12cqw,48px)}
  #tools button{height:max(8.6cqw,44px)}
- #moreToggle{height:max(8.2cqw,44px)}
+ #quickTools button{height:max(8.6cqw,44px);font-size:max(3cqw,12px)}
+ #toppingBar{bottom:calc(12.8% + max(10.6cqw,50px))}
+ .seg button{min-height:34px}
+}
+#tiltHelp{margin:-4px 0 8px}
+#tiltToggle{min-width:74px}
+@media (pointer:coarse){
+ #diyName,#shelfSearch{font-size:16px}
+ .top-pill,.top-actions button{min-height:28px;font-size:max(2.75cqw,10px)}
+}
+@media (max-width:355px){
+ .diy-section{padding:8px}
+ .seg{gap:3px}
+ .seg button{padding:5px 7px;font-size:11.5px}
+ .opt-line{gap:5px}
+ .opt-line.compact{font-size:11.5px}
+ .diy-upload-row{gap:4px}
+ .diy-btn,.diy-reset{font-size:11px;padding:7px}
+}
+/* Keep both hands on the toy even when Safari reduces the viewport height. */
+@media (orientation:landscape) and (max-height:600px){
+ main{width:min(calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)),210svh);max-height:none}
+ #play{left:50%;right:2%;container-type:inline-size}
+ #board,#play.topping-open #board{left:-52.083%;top:50%;width:min(102%,calc(96svh - env(safe-area-inset-top) - env(safe-area-inset-bottom)));transform:translate(-50%,-50%)}
+ header{top:13%;left:2%;right:2%}
+ #guide{top:37%}
+ #quickTools{top:60%}
+ #tools{bottom:27%;left:0;right:0}
+ #tools button{height:max(9cqw,40px)}
+ #toppingBar{left:0;right:0;bottom:calc(27% + max(11cqw,46px))}
+ footer{bottom:5.5%;left:5%;right:5%}
+ #shelf{left:50%;right:auto;transform:translateX(-50%);width:min(96%,500px);container-type:inline-size}
+ #shelf .bar{top:5px;height:44px}
+ #shelf .bar .round{width:42px;height:42px;min-width:42px;min-height:42px}
+ #shelf .bar h2{font-size:23px}
+ #shelf nav{top:54px}
+ #shelf nav button{padding:7px 12px;font-size:13px}
+ #shelf .shelf-tools{top:97px;height:35px}
+ #cards{top:140px;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #shelf.classic #cards{top:97px}
+ .tile{min-height:30cqw;font-size:3.1cqw}
+ .tile .tile-name{padding:0}
+ .tile.tried:after{top:1.8cqw;left:1.8cqw;bottom:auto}
+ #play #hint{max-width:92%}
+ body>#toast{left:25%;top:6%;max-width:44vw;font-size:12px}
+}
+@media (orientation:portrait) and (max-height:610px){
+ #tools{bottom:max(12.4%,calc(2.6% + 56px))}
+ #toppingBar{bottom:max(calc(12.8% + 50px),calc(2.6% + 108px))}
+ #play.topping-open #board{width:min(88%,calc(80svh - 206px));left:50%;top:calc(7.6% + 30px);transform:translateX(-50%)}
+}
+@media (orientation:portrait) and (max-height:530px){
+ #pulse{display:none}
+ #quickTools{top:81%}
+ #guide{top:73%}
+}
+@media (orientation:landscape) and (max-height:300px){
+ header{top:11.5%}
+ #tools{bottom:25%}
+ #tools button{height:36px}
+ #toppingBar{bottom:calc(25% + 41px)}
+ .top-pill,.top-actions button{min-height:24px}
+ footer{bottom:4%}
+}
+@media (max-height:400px){
+ dialog{max-height:94dvh;padding:11px 16px 12px}
+ .studio-preview-wrap{width:110px;height:110px}
+}
+@media(prefers-reduced-motion:reduce){
+ *{transition:none!important;animation:none!important}
+ button:active{scale:1}
 }

@@ -16,7 +16,17 @@
 - 基线提供：200 款物品定义与程序化 Canvas 2D 美术（`web/food.js`、`web/extraArtLib.js`、`web/catalogExtra1..6.js`）、软体/破壳/流心物理（`web/physics.js`、`web/liquid.js`）、72 段 WAV 录音（`audio/*.wav`）、音效与震动层（`web/feedback.js`）、界面与交互（`web/page.html`、`web/ui.css`、`web/game.js`）、PWA/构建思路（原 `build.mjs`）。
 - 上游还有微信小游戏、微信小程序、抖音小游戏工程；本次交付**只使用 Web 构建路径**，不打包这些小程序工程（Android APK 是原生 WebView 壳 + 同一单文件 Web 应用）。
 
-## 本次改造清单
+## 1.1.0 声音与交互更新
+
+此次改动从 [lingmao233/zaixieyike 的 5036802](https://github.com/lingmao233/zaixieyike/commit/5036802c0c81cb531f2e758822e8374641fa5986) 继续开发。保留现有程序化插图。下方早期改造清单和素材记录仅描述仓库历史。
+
+- 用 [Crinklet 的实物捏压录音](https://crinklet.com/zh#the-sound) 比较敲击、裂壳、细碎摩擦与软芯的相对音色和节奏。没有把参考录音放入项目。
+- 经用户授权，在声音工坊用 Seed Audio 1.5 提交两次付费生成。去掉容器元数据后保存为 `zaixieyike/sounds-source/seed-audio-01-wax.wav` 和 `seed-audio-02-knead.wav`。约 7.07 秒的第一条包含敲蜡、开裂、细屑和揉碎，约 3 秒的第二条着重碎壳混入软泥的质感。
+- [make_foley.py](scripts/make_foley.py) 将这两条与仓库已有的两条工坊原稿（#42、#43）分层剪辑、过滤、调节瞬态及响度，得到 13 组共 58 段短音。当前 Web 和体验 APK 只打包 `zaixieyike/foley/` 下的拟音。旧版 `audio/`、`audio-original/` 保留供对照。
+- 新增渲染内核及着色器源码在 [renderer/](zaixieyike/renderer/)。应用内的 DIY 图片仅保留在当前页面内存中，传感器读数仅用于物理模拟。
+- 1.1.0 的测试截图由本地构建生成。验证条件与限制见 [本地测试记录](docs/verification/README.md)。
+
+## 历史改造清单（至 v2）
 
 | 文件 | 改动 |
 | --- | --- |
@@ -36,7 +46,7 @@
 | `android/*` | 新增原生 WebView 壳、离线虚拟源、震动桥、Back 钩子、文件选择器、保存状态、构建与签名脚本。 |
 | `scripts/verify_online.py` | 新写的在线版回归测试（Playwright）。 |
 
-## 原版证据文件（本地）
+## 早期版本的本地证据文件（不随源码分发）
 
 - `_research/keyframes/`：从原视频抽出的 720×1280 关键帧（包括 01/24 流心咸鸭蛋、02/24 海盐薄巧、05/24 开心果巧克力圈、11/24 牛奶豆腐、15/24 爆浆烤红薯、13/24 图鉴等）。
 - `_research/tutorial_original_01.jpg` 与 `_research/tutorial_sheet.jpg`：@🐟 教程的逐秒帧；用于核对原版 UI 结构、提示语和名称。
@@ -44,7 +54,7 @@
 - `_research/compare_reference_vs_clone.jpg`：原版教程画面 vs 社区基线在本地运行的首屏对比。
 - `_research/zainieyike/`：未修改的上游克隆，便于 diff 追溯；`_research/online-squishy-model/`、`crispy-squishy-pro/`、`crunchy-squish-lab/` 等模型/参考项目。
 
-## 音频与图片素材
+## 旧版音频与图片素材（至 v2）
 
 - **上游 72 段 WAV**：复制自社区基线 `audio/`（`sounds/build_sounds.py` 及录音见上游仓库；README 称其中一部分由 ElevenLabs 生成）。v2 前峰值只有 0.16–0.23，现全部按峰值 0.78 归一（约 +12 dB），时长/采样率不变；未改内容的原文件完整备份在 `zaixieyike/audio-original/`。
 - **Seedance 新增音效**（2026-12-22，使用 EDY 授权的 Seedance 声音工坊 admin 账号，Seed Audio 1.5 文生音频）：
@@ -54,7 +64,7 @@
 - **使用方式**：`feedback.js` 在首弹 24 款首裂时叠加：硬脆类（shell/snap/flake/icing/nut）叠加 `crisp`，软糯类（foam/puff/milk/mochi/squish/fruit/citrus/pop/peel/bite）叠加 `squishy`；各带 A/B 两个变体。其它材质/扩展款仍用原音效库（已归一化）。
 - 所有物品图像：由 `web/food.js`、`web/extraArtLib.js` 等在运行时 Canvas 程序化绘制，没有单独的外部图片文件。
 - 应用图标 / PWA icon：从我们本地渲染的 `docs/screenshots/01-home.png` 裁切咸鸭蛋+包装袋，再由 Pillow 缩放；非原版官方图标。
-- 截图：`docs/screenshots/*.png`，由 `scripts/verify_online.py` 在公开在线版上自动截取。
+- 早期版本曾用 `scripts/verify_online.py` 对线上页面截图。当前脚本默认验证本地 `dist/`。
 
 ## 结论
 

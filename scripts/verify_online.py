@@ -1,4 +1,4 @@
-"""Final smoke checks for the public PWA build.
+"""Smoke checks for the local PWA. Set GAME_URL to test an existing deployment.
 
 Run from the workspace root (needs Python Playwright + system Chrome):
     python scripts/verify_online.py
@@ -9,15 +9,15 @@ from __future__ import annotations
 import json
 import math
 import os
+from urllib.parse import urlsplit
+from preview import preview
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-URL = "https://lingmao233.github.io/zaixieyike/"
-CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 ROOT = Path(__file__).resolve().parent.parent
-SHOTS = ROOT / "docs" / "screenshots"
-LOG = ROOT / "docs" / "verification" / "web.txt"
+SHOTS = Path(os.environ.get("GAME_SHOTS", ROOT / "docs" / "screenshots"))
+LOG = Path(os.environ.get("GAME_LOG", ROOT / "docs" / "verification" / "web.txt"))
 SHOTS.mkdir(parents=True, exist_ok=True)
 LOG.parent.mkdir(parents=True, exist_ok=True)
 
@@ -53,12 +53,11 @@ def mobile_context(browser, **kwargs):
     return context
 
 
-def main() -> int:
+def main(URL: str) -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(
-            executable_path=CHROME,
+            channel=os.environ.get("CHROME_CHANNEL", "chrome"),
             headless=True,
-            args=["--autoplay-policy=no-user-gesture-required"],
         )
 
         # ---------- 1) Main mobile flow: classic-first, naming, extension, drag, tools, SW/offline ----------
@@ -82,9 +81,6 @@ def main() -> int:
             page.locator("#moreToggle").is_visible() and page.locator("#tools").is_hidden(),
             "classic screen has one collapsed More entry",
         )
-        third_party = [u for u in reqs if not u.startswith("https://lingmao233.github.io/")]
-        check(not third_party, "no third-party requests: " + json.dumps(third_party, ensure_ascii=False))
-        rec("REQUESTS", len(reqs), [u.replace("https://lingmao233.github.io/zaixieyike/", "/") for u in reqs])
 
         touch = page.evaluate(
             """() => { const r = e => { const b = document.querySelector(e).getBoundingClientRect();
@@ -192,6 +188,10 @@ def main() -> int:
         except Exception as exc:
             check(False, "offline reload: " + repr(exc))
         ctx.set_offline(False)
+        # In-page worker URLs begin with blob: followed by their creator's origin.
+        third_party = [u for u in reqs if urlsplit(u.removeprefix("blob:"))[:2] != urlsplit(URL)[:2]]
+        check(not third_party, "no third-party requests: " + json.dumps(third_party, ensure_ascii=False))
+        rec("REQUESTS", len(reqs), ["blob:local" if u.startswith("blob:") else urlsplit(u).path for u in reqs])
         check(not errs, "no console/page errors: " + json.dumps(errs[:5], ensure_ascii=False))
         ctx.close()
 
@@ -228,7 +228,7 @@ def main() -> int:
         check(sw_count == 0, "service worker skipped inside native shell")
         ctx.close()
 
-        # ---------- 3) iPhone audio unlock path + Seedance crisp layer + stronger visual feedback ----------
+        # ---------- 3) gesture-based audio unlock and tactile feedback ----------
         ctx = mobile_context(browser)
         ctx.add_init_script(
             "Object.defineProperty(navigator,'audioSession',{configurable:true,value:{type:'auto'}});"
@@ -239,29 +239,21 @@ def main() -> int:
         page.on("console", lambda m: audio_errs.append("CONSOLE " + m.text) if m.type == "error" else None)
         page.goto(URL + "?v=audio-check", wait_until="load", timeout=60000)
         page.wait_for_timeout(900)
-        check(page.evaluate("navigator.audioSession.type") == "playback", "audioSession switched to playback (ignores iOS silent switch)")
-        check(page.evaluate("soundLevel") == 2 and page.evaluate("soundOn") is True, "default sound is on at standard volume")
-        check(page.evaluate("context ? context.state : 'none'") == "none", "AudioContext is not created before any gesture")
+        check(page.evaluate("navigator.audioSession.type") == "auto", "audio session untouched until a gesture")
+        check(page.evaluate("soundLevel === 2 && soundOn"), "default sound is on at standard volume")
+        check(page.evaluate("!playback.active && (!playback.context || playback.context.state==='suspended')"),
+              "idle preparation creates no active source or running context")
         box = page.locator("#surface").bounding_box()
         cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-        page.mouse.move(cx, cy)
-        page.mouse.down()
-        page.wait_for_timeout(90)
-        check(page.evaluate("context && context.state") == "running", "first gesture starts AudioContext synchronously")
-        check(page.evaluate("audioUnlocked") is True, "gesture unlock + silent buffer ran")
-        check(set(["crisp", "squishy", "shell", "yolk"]).issubset(set(page.evaluate("Object.keys(bank)"))),
-              "crisp/squishy buffers prepared on first touch")
-        toast_text = page.locator("#toast").inner_text() if page.locator("#toast").is_visible() else ""
-        check("脆皮声已开启" in toast_text, "sound-on toast confirms audio unlock")
-        for i in range(42):
-            a = i / 42 * math.pi * 4
-            page.mouse.move(cx + math.cos(a) * 35, cy + math.sin(a) * 30, steps=3)
-            page.wait_for_timeout(55)
-        page.mouse.up()
-        page.wait_for_timeout(300)
-        played = page.evaluate("previous")
-        rec("AUDIO played keys", {k: played.get(k) for k in ("down", "shell", "crisp", "yolk") if k in played})
-        check("crisp" in played and "shell" in played, "Seedance crisp layer + recorded shell layer both fired")
+        page.touchscreen.tap(cx, cy)
+        page.wait_for_function("playback.context?.state==='running' && broken>0")
+        check(page.evaluate("navigator.audioSession.type") == "playback", "gesture sets simulated audioSession playback")
+        check(page.evaluate("Object.values(foleyTakes).every(a => a.length >= 2) && Object.keys(recordings).length === 58"),
+              "complete embedded foley bank")
+        page.locator("#soundToggle").tap()
+        check(page.evaluate("!soundOn && !playback.active && navigator.audioSession.type==='auto'"), "mute stops audio")
+        page.locator("#soundToggle").tap()
+        check(page.evaluate("soundOn && playback.context?.state==='running'"), "unmute resumes audio")
         # 震动 off must still leave visual recoil so feedback never becomes zero.
         page.evaluate("setLevel(0)")
         page.wait_for_timeout(80)
@@ -276,7 +268,7 @@ def main() -> int:
         ctx.close()
 
         # ---------- 4) WebKit / iPhone 13 fallback: UI + touch must work even if this host's WebKit has no AudioContext ----------
-        try:
+        if not os.environ.get("SKIP_WEBKIT"):
             webkit = p.webkit.launch(headless=True)
             wctx = webkit.new_context(**p.devices["iPhone 13"])
             wctx.add_init_script(
@@ -288,17 +280,15 @@ def main() -> int:
             wp.goto(URL + "?v=webkit-check", wait_until="load", timeout=60000)
             wp.wait_for_timeout(1000)
             check(wp.locator("#count").inner_text() == "01 / 24", "WebKit iPhone profile boots classic screen")
-            check(wp.evaluate("navigator.audioSession.type") == "playback", "WebKit iPhone profile sets audioSession playback")
             wbox = wp.locator("#surface").bounding_box()
             wp.touchscreen.tap(wbox["x"] + wbox["width"] / 2, wbox["y"] + wbox["height"] / 2)
             wp.wait_for_timeout(500)
+            check(wp.evaluate("navigator.audioSession.type") == "playback", "WebKit iPhone profile sets audioSession playback")
             check(wp.locator("#hint").inner_text() == "沿裂缝挤，把流心推开", "WebKit real touch gesture reaches canvas")
             check(not werrs, "WebKit path has no page errors: " + json.dumps(werrs[:5], ensure_ascii=False))
             wp.screenshot(path=str(SHOTS / "11-webkit-iphone13.png"))
             wctx.close()
             webkit.close()
-        except Exception as exc:
-            rec("SKIP WebKit (not installed on this host): " + repr(exc))
 
         # ---------- 5) 360x640 phone + 1440x900 desktop layout ----------
         ctx = browser.new_context(
@@ -348,4 +338,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    with preview(os.environ.get("GAME_URL")) as address:
+        raise SystemExit(main(address))

@@ -178,6 +178,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        if (vibrator != null) vibrator.cancel();
         if (webView != null) {
             webView.evaluateJavascript("window.__nieniePause && window.__nieniePause()", null);
             webView.onPause();
@@ -314,14 +315,21 @@ public class MainActivity extends Activity {
                 }
             } else if (parsed instanceof JSONArray) {
                 JSONArray array = (JSONArray) parsed;
-                if (array.length() == 0) return;
-                long[] timings = new long[array.length()];
+                if (array.length() > 128) return;
+                // Web vibration starts ON. Android waveforms start OFF, so
+                // prepend a zero delay to keep the crack aligned with touch.
+                long[] timings = new long[array.length() + 1];
                 long total = 0L;
                 for (int i = 0; i < array.length(); i++) {
-                    timings[i] = Math.max(1L, array.optLong(i, 1L));
-                    total += timings[i];
+                    long duration = Math.max(0L, array.optLong(i, 0L));
+                    if (duration > 8000L - total) return;
+                    timings[i + 1] = duration;
+                    total += duration;
                 }
-                if (total > 8000L) return;
+                if (total == 0L) {
+                    vibrator.cancel();
+                    return;
+                }
                 vibrator.vibrate(VibrationEffect.createWaveform(timings, -1));
             }
         } catch (Exception ignored) {

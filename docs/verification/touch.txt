@@ -1,0 +1,62 @@
+Chromium 159.0.8154.113
+PASS no activation at launch
+PASS cold tap {'ctx': 'running', 't': 0.152, 'counts': 2, 'gap': 0.8, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.801, 'active': 1, 'broken': 1, 'index': 0, 'buses': 1}
+PASS next 1 {'ctx': 'running', 't': 0.5013333333333333, 'counts': 2, 'gap': 0.2, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.79, 'active': 2, 'broken': 1, 'index': 1, 'buses': 1}
+PASS normal switch reuses one audio graph
+PASS next 2 {'ctx': 'running', 't': 0.9813333333333333, 'counts': 2, 'gap': 0.2, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.501, 'active': 2, 'broken': 1, 'index': 2, 'buses': 1}
+PASS normal switch reuses one audio graph
+PASS next 3 {'ctx': 'running', 't': 1.28, 'counts': 2, 'gap': 0.2, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.607, 'active': 2, 'broken': 1, 'index': 3, 'buses': 1}
+PASS normal switch reuses one audio graph
+PASS album switch {'ctx': 'running', 't': 2.461333333333333, 'counts': 2, 'gap': 0.2, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.725, 'active': 2, 'broken': 1, 'index': 0, 'buses': 1}
+PASS reset {'ctx': 'running', 't': 2.7706666666666666, 'counts': 2, 'gap': 0.1, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.604, 'active': 2, 'broken': 1, 'index': 0, 'buses': 1}
+PASS closed context replaced {'ctx': 'running', 't': 0.2906666666666667, 'counts': 2, 'gap': 0.3, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.779, 'active': 2, 'broken': 1, 'index': 1, 'buses': 2}
+PASS single replacement after close
+PASS frozen context replaced {'ctx': 'running', 't': 0.272, 'counts': 2, 'gap': 0.3, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.726, 'active': 2, 'broken': 1, 'index': 1, 'buses': 3}
+PASS single replacement after frozen clock
+PASS interrupted after foreground {'ctx': 'running', 't': 0.272, 'counts': 2, 'gap': 0.3, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.633, 'active': 2, 'broken': 1, 'index': 2, 'buses': 4}
+PASS single replacement after interruption
+PASS background stops sound and contact
+PASS resumed after suspended state {'ctx': 'running', 't': 0.56, 'counts': 2, 'gap': 0.2, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.548, 'active': 2, 'broken': 1, 'index': 2, 'buses': 4}
+PASS healthy graph preserved on return
+PASS two contacts tracked
+PASS two-finger drag breaks and mixes
+PASS touch cancellation clears tracking
+PASS single-finger mirror option
+PASS blur cancels mirror and voices
+PASS rapid swap 1
+PASS rapid swap 2
+PASS rapid swap 3
+PASS rapid swap 4
+PASS rapid swap 5
+PASS rapid swap 6
+PASS rapid swap 7
+PASS rapid swap 8
+PASS rapid swap 9
+PASS after repeated swaps {'ctx': 'running', 't': 3.0906666666666665, 'counts': 2, 'gap': 0.1, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.773, 'active': 2, 'broken': 1, 'index': 0, 'buses': 4}
+PASS mute and release audio session
+PASS mute survives switching, tactile feedback independent
+PASS remember light volume on unmute
+PASS sound while vibration off {'ctx': 'running', 't': 4.410666666666667, 'counts': 2, 'gap': 0.1, 'pressed': ['pointerdown', 'pointerup'], 'peak': 0.316, 'active': 2, 'broken': 1, 'index': 1, 'buses': 4}
+PASS no vibration requests after disable
+PASS opening settings does not request sensors
+PASS denied permission leaves sensors off
+PASS simulated tilt moves marble to the right
+PASS shelf suspends sensors
+PASS neutral recalibration on return
+PASS tilt can be disabled
+Maximum observed pre-device peak 0.8008650541305542 meter reads 1162
+PASS master headroom on quick taps and two-finger mixing
+PASS no script errors []
+PASS worker only migrates its own paths
+PASS offline deep link boots with graphics and audio
+Measured 25 / 200
+Measured 50 / 200
+Measured 75 / 200
+Measured 100 / 200
+Measured 125 / 200
+Measured 150 / 200
+Measured 175 / 200
+Measured 200 / 200
+PASS 200 live PCM taps, no silence or lost context ([])
+Contact to first source.start in ms, p50/p95/max 0.2 0.3 0.9
+Observed peak range per tap 0.42 0.907

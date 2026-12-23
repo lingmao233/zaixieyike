@@ -1,38 +1,49 @@
-# 再捏一颗 · 前端源码（zaixieyike）
+# 游戏源码
 
-这是从社区重制项目 [Tyler-Ruiche/zainieyike](https://github.com/Tyler-Ruiche/zainieyike)（commit `f53db150180135cbc0e1945616925e10473d93d1`）拷贝并改造的 Web 游戏源码；**不是原版官方源码**。原版为抖音小游戏《再捏一颗》，作者 @🐟。上游原始 README 保存在 [`UPSTREAM_README.md`](UPSTREAM_README.md)，本次改造与证据见上级目录 [`SOURCE_NOTICE.md`](../SOURCE_NOTICE.md)。
+1.1.0 的 Web、PWA 与 Android WebView 使用同一份本地内容。整体使用说明见 [项目首页](../README.md)。社区来源、作者署名和旧版素材记录见 [SOURCE_NOTICE](../SOURCE_NOTICE.md) 及 [原上游 README](UPSTREAM_README.md)。
 
-## 构建
+## 生成网页
 
-```powershell
-cd zaixieyike
-node build_web.mjs
+从仓库根目录执行 `node zaixieyike/build_web.mjs`。只需要 Node.js。构建器会校验拟音文件，依次拼接界面、绘图、渲染内核和交互代码，并把音频 PCM、WebAssembly 和着色器放进 HTML。输出同步到 `index.html`、`dist/index.html` 和 `zaixieyike/index.html`。线上托管使用整个 `dist/`，本机单独打开 HTML 也可玩。
+
+| 修改目的 | 文件 |
+| --- | --- |
+| 手指、双指镜像、静音、换款和图鉴 | [game.js](web/game.js)、[page.html](web/page.html)、[ui.css](web/ui.css) |
+| 裂纹、碎片、形变与液体 | [physics.js](web/physics.js)、[liquid.js](web/liquid.js)、[toppings.js](web/toppings.js) |
+| 姿态权限、方向校准和节电 | [tilt.js](web/tilt.js) |
+| 音量、音色、敲击与裂壳触觉 | [feedback.js](web/feedback.js)、[materials.js](web/materials.js) |
+| 声音生命周期、音频中断恢复与备用播放器 | [playback.js](web/playback.js)、[samples.js](web/samples.js) |
+| 材质绘制与低性能回退 | [surface.js](web/surface.js)、[glSurface.js](web/glSurface.js)、[renderer/](renderer/) |
+| 后台准备下一款插图 | [preload.js](web/preload.js)、[art.js](web/art.js) |
+| 离线缓存和历史缓存迁移 | [sw.js](pwa/sw.js) |
+
+## 重做声音
+
+`foley/` 已含全部 58 段单声道 PCM。普通构建无需再次访问声音工坊。需要修改素材时，从四条 [原始拟音](sounds-source/) 调整剪辑与混合。
+
+```sh
+python -m pip install numpy scipy
+python scripts/make_foley.py
+python scripts/verify_audio.py
+node zaixieyike/build_web.mjs
 ```
 
-- 输入：`web/`（HTML/CSS/JS 源）、`audio/*.wav`（74 段，含 v2 Seedance crisp/squishy）、`pwa/`（manifest、sw、图标）。
-- 输出：`../dist/index.html`（单文件 + PWA 资源）、`zaixieyike/index.html`（同步副本）。
-- 构建不需要 npm 依赖，也没有外部 CDN；运行期没有网络请求。
-- 旧的上游 `build.mjs`（会生成微信/抖音小游戏并调用 ffmpeg）和 `verify.cjs`（依赖 `@napi-rs/canvas`）本次未保留；交付只走 Web 路线。上游版的完整文件仍在 `_research/zainieyike/`。
+生成脚本中剪辑位置和时长单位均为毫秒。`knock`、`press` 表示壳与软芯的接触。`shell`、`snap`、`chip`、`crumb`、`crush` 对应壳裂、脆断、细碎屑、酥脆与揉碎。`cream`、`knead`、`pop`、`juice` 对应软馅、揉泥、爆珠与汁液。`lift`、`bag` 是松手与包装。`audio/`、`audio-original/` 与 `scripts/prepare_audio.py` 来自历史版本，不参与当前构建。
 
-## 这个副本里改了什么
+Web Audio 在页面范围内复用。按下时在真实手势中请求启动，换款会短暂淡出上一款。Safari 在失去焦点后曾出现 [状态正常但声音停止的情况](https://bugs.webkit.org/show_bug.cgi?id=276016)。播放器同时检查状态和音频时钟，退到后台就清理旧计时器。遇到关闭、时钟停滞或无法恢复的中断，下一次交互会建立新通道。连续失败时暂时改用本地 WAV 播放。声音开关独立于震动开关。
 
-- `web/food.js`：05「开心果甜甜圈」→ **开心果巧克力圈**；11「牛奶蜜橙」→ **牛奶豆腐**（含标签、提示文案、馅色）。
-- `web/materials.js`：02、24 的破壳提示 →「试试双指向中间挤」；18 →「按住拖动，或用双指捏」；11 改成豆腐提示。
-- `web/physics.js`：01 的提示阈值改为 `opened > 6` →「试试双指向中间挤」；v2 增强按压视觉冲击（涟漪位移、缩放、震屏、触点亮环）。
-- `web/extraArtLib.js`：`CATALOG_SERIES` 顺序改为原版四分类优先（脆皮/奶糯/果香/混搭），再全部 200、各扩展系列，最后我的 DIY。
-- `web/game.js`：默认从 01 开始；经典 24 内循环且不跳扩展；原版四类图鉴隐藏搜索/随机并按全 24 款算进度；点击进度不再切系列；折叠式“更多玩法”；原生壳 `__nienieBack` / `__nieniePause` / `__nienieResume`。
-- `web/page.html`：新标题/描述/PWA 元信息；`#count` 由 button 改 div；`moreToggle`、`toolsCollapse`；Android 震动桥预加载；原生壳内跳过 Service Worker。
-- `web/ui.css`：更多玩法/收起、经典图鉴布局、粗指针最小触控尺寸（主钮 48px、工具 44px）。
-- `web/analytics.js`：**删除**（上游会向 abacus.jasoncameron.dev 上报 PV/UV）；`build_web.mjs` 的模块列表不含 analytics。
-- `pwa/`、`build_web.mjs`：本次新增的 PWA 壳与纯 Web 构建器。
-- `web/feedback.js`（v2）：iOS `audioSession.type='playback'`；capture 阶段首触 AudioContext 解锁 + 静音 buffer；`statechange/pageshow/focus/visibilitychange` 恢复；master gain + DynamicsCompressor；`crisp/squishy` 预载并在首弹 24 款首裂时叠加；默认音量“标准”；`震动` 关掉时视觉涟漪仍响应；一次性的“脆皮声已开启”提示。
-- `audio/*` + `scripts/prepare_audio.py`（v2）：72 段原录音峰值归一到 0.78（原 0.16–0.23）；Seedance 声音工坊任务 #42/#43 新 `crisp`/`squishy` 各两个变体；原录音在 `audio-original/`，原始生成稿在 `sounds-source/`。
-- `pwa/sw.js`：v2 网络优先文档 + `nienie-classic-v2` 缓存，保证回访 iPhone 能拿到新版。
+## 重编渲染模块
 
-## 未改动的核心能力
+`renderer/surface.c` 维护共享网格、碎壳几何和 CPU 着色。`surface.frag` 在支持的 WebGL 2 环境中处理逐像素合成。源文件旁已附两个小型预编译模块，只有修改 C 代码才需重编。
 
-200 款物品（首弹 24 + 扩展 176 + DIY）、74 段 WAV 录音、Canvas 2.5D 程序化美术、碎壳/流心/慢回弹物理、拆袋/套袋、小料、调馅、DIY、音效、触觉反馈与存档。音频/物品的原始来源说明见上级目录 `SOURCE_NOTICE.md`。
+```sh
+python -m pip install ziglang==0.14.1
+python scripts/build_surface.py
+node zaixieyike/build_web.mjs
+```
 
-## 许可
+优先用可用的 GPU。着色器编译期间、创建失败或 WebGL 上下文丢失时继续用 WebAssembly 绘制。无法启用 SIMD 时用标量内核。浏览器禁用 WebAssembly 时走纯 JavaScript。拖动连续五帧慢于 35 毫秒时，按实测帧间隔临时调整最后一层画布。模拟网格及手指坐标保持不变。
 
-上游 `Tyler-Ruiche/zainieyike` 没有 LICENSE 文件；本副本仅按 EDY 个人自用、非商业方式改造。公开分发/商用前请先取得相关授权或改用 MIT 底座。
+后台绘图仅处理下一款内置插图。命中时直接接收位图和像素数据。用户直接从图鉴跳转、浏览器缺少 OffscreenCanvas 或内存有限时可同步绘制。DIY 图片始终留在本页面。
+
+[测试命令、对照数据与设备限制](../docs/verification/README.md)

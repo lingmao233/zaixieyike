@@ -1,6 +1,6 @@
-const paper=$('wood'),board=$('surface'),ctx=board.getContext('2d'),overlay=$('touch').getContext('2d'),meter=$('beat').getContext('2d');
-ctx.scale(2,2);overlay.scale(2,2);meter.scale(2,2);
-let lastDark=null,woodCache=null,darkWoodCache=null,woodSize='',touchDirty=true,beatDirty=true;
+const paper=$('wood'),board=$('surface'),ctx=board.getContext('2d'),meter=$('beat').getContext('2d');
+ctx.scale(2,2);meter.scale(2,2);
+let lastDark=null,woodCache=null,darkWoodCache=null,woodSize='',beatDirty=true;
 function isDarkItem(n){return typeof darkItems!=='undefined'&&darkItems.has(n)}
 function getWave2Order(){return typeof wave2Order!=='undefined'?wave2Order:Array.from({length:Math.min(18,Math.max(0,items.length-24))},(_,i)=>24+i)}
 function getFullOrder(){
@@ -40,7 +40,10 @@ function background(force=false){
  let key=w+'x'+h;
  if(!force&&lastDark===dark&&woodSize===key&&paper.width===w&&paper.height===h)return;
  lastDark=dark;
- if(woodSize!==key){woodSize=key;woodCache=null;darkWoodCache=null}
+ if(woodSize!==key){
+  woodSize=key;woodCache?.dispose();darkWoodCache?.dispose();
+  woodCache=null;darkWoodCache=null
+ }
  if(paper.width!==w||paper.height!==h){paper.width=w;paper.height=h}
  let buf=dark?darkWoodCache:woodCache;
  if(!buf){
@@ -53,22 +56,44 @@ function background(force=false){
  let meta=document.querySelector('meta[name="theme-color"]');
  if(meta)meta.content=dark?'#141928':'#e5c3a1'
 }
-let resizeTimer,toastTimer;
-window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>background(true),160)});
+let resizeTimer,toastTimer,boardRect,swapAnimation;
+window.addEventListener('resize',()=>{boardRect=null;clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>background(true),160)});
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{boardRect=null}).observe(board);
 function playing(){return !$('play').hidden&&!document.hidden}
-function redraw(now){
+// A 3x display can spend more time compositing two transparent canvases
+// than simulating the toy. Composite onto one stage. During a sustained
+// slow drag, shrink only the final raster, never the hit grid or physics.
+// Ignore idle gaps and the normal cadence of a 30 Hz low-power display.
+let stageScale=2,slowFrames=0,slowTime=0;
+function fitStage(now,elapsed){
+ let scale=stageScale;
+ if((!fingers.size&&(!ghosts.length||now-lastAction>140))||now-lastAction>420){
+  slowFrames=slowTime=0;
+  scale=2
+ }else if(fingers.size&&elapsed&&scale>1&&now-lastAction<150){
+  if(elapsed>35&&elapsed<175){
+   slowTime+=elapsed;
+   if(++slowFrames===5){
+    scale=stageScale===2&&slowTime<230?1.5:1;
+    slowFrames=slowTime=0
+   }
+  }else slowFrames=slowTime=0
+ }
+ if(scale===stageScale)return;
+ board.width=board.height=scale*S;
+ ctx.scale(scale,scale);stageScale=scale
+}
+function redraw(now,elapsed){
+ fitStage(now,elapsed);
  ctx.clearRect(0,0,S,S);
- const touchEmpty=typeof isTouchLayerEmpty==='function'&&isTouchLayerEmpty(now);
- if(!touchEmpty){overlay.clearRect(0,0,S,S);touchDirty=true}
- else if(touchDirty){overlay.clearRect(0,0,S,S);touchDirty=false}
- render(ctx,overlay,now);
+ render(ctx,ctx,now);
  updateBagBtn();
  if(index>=24){
-  const hasBeat=typeof beatLog!=='undefined'&&beatLog.length>0;
-  let fresh=false;
-  if(hasBeat){for(let i=beatLog.length-1;i>=0;i--){if(now-beatLog[i][0]<1100){fresh=true;break}}}
-  if(fresh){meter.clearRect(0,0,206,28);beat(meter,103,14,now);beatDirty=true}
-  else if(beatDirty){meter.clearRect(0,0,206,28);beatDirty=false}
+  const last=beatLog[beatLog.length-1];
+  const fresh=!!last&&now-last[0]<1100;
+  if(fresh||beatDirty){
+   meter.clearRect(0,0,206,28);beat(meter,103,14,now);beatDirty=fresh
+  }
  }
 }
 let lastBagUi='';
@@ -106,21 +131,31 @@ function refresh(){
   $('count').textContent=String(index+1).padStart(2,'0')+' / 24'
  }
  $('pulse').hidden=!extra;
- touchDirty=true;beatDirty=true;
+ beatDirty=true;
  updateBagBtn();
  redraw(Date.now());wake()
 }
 function showHint(s){$('hint').textContent=s}
-function notify(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,1900)}
+function notify(s){
+ const toast=$('toast'),host=document.querySelector('dialog[open]')||document.body;
+ if(toast.parentNode!==host)host.append(toast);
+ toast.textContent=s;toast.hidden=false;
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,1900)
+}
+for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('close',()=>{
+ const toast=$('toast');
+ if(toast.parentNode===dialog){toast.hidden=true;document.body.append(toast)}
+});
 let dualMode=false,toppingOpen=false,shakerDown=false;
 const mirrored=new Set();
 function isShaking(){return toppingOpen&&typeof activeTopping!=='undefined'&&!!activeTopping}
 function coords(e){
- let box=board.getBoundingClientRect();
+ const box=boardRect||(boardRect=board.getBoundingClientRect());
  return [(e.clientX-box.left)*S/box.width,(e.clientY-box.top)*S/box.height,e.pressure||.5]
 }
-function sendPointer(fn,id,x,y,pressure){fn(id,x,y,pressure)}
 board.onpointerdown=e=>{
+ swapAnimation?.cancel();
+ boardRect=null;
  if(isShaking()){
   if(e.button!==0)return;
   e.preventDefault();
@@ -132,36 +167,37 @@ board.onpointerdown=e=>{
  }
  if(e.button!==0&&e.button!==2)return;
  e.preventDefault();
- if(typeof touchHapticPulse==='function'&&(typeof activeTopping==='undefined'||!activeTopping))touchHapticPulse(.32);
  try{board.setPointerCapture(e.pointerId)}catch(_){}
  const [x,y,p]=coords(e);
- sendPointer(press,e.pointerId,x,y,p);
+ press(e.pointerId,x,y,p);
  if(dualMode||e.shiftKey||e.button===2){
   mirrored.add(e.pointerId);
-  sendPointer(press,-e.pointerId-10,S-x,S-y,p)
+  press(-e.pointerId-10,S-x,S-y,p)
  }
 };
 board.onpointermove=e=>{
+ if(!isShaking()&&!fingers.has(e.pointerId)&&!mirrored.has(e.pointerId))return;
  const [x,y,p]=coords(e);
  if(isShaking()){
   if(typeof moveShaker==='function')moveShaker(x,y,shakerDown||(e.buttons&1)===1);
   wake();return
  }
- if(fingers.has(e.pointerId))sendPointer(move,e.pointerId,x,y,p);
- if(mirrored.has(e.pointerId)&&fingers.has(-e.pointerId-10))sendPointer(move,-e.pointerId-10,S-x,S-y,p)
+ move(e.pointerId,x,y,p);
+ if(mirrored.has(e.pointerId))move(-e.pointerId-10,S-x,S-y,p)
 };
 function endPointer(e,cancel=false){
+ if(!isShaking()&&!fingers.has(e.pointerId)&&!mirrored.has(e.pointerId))return;
  const [x,y,p]=coords(e);
  if(isShaking()){
   shakerDown=false;
   if(typeof moveShaker==='function')moveShaker(x,y,false);
   wake();return
  }
- if(!cancel&&fingers.has(e.pointerId))sendPointer(move,e.pointerId,x,y,p);
+ if(!cancel)move(e.pointerId,x,y,p);
  if(fingers.has(e.pointerId))lift(e.pointerId,cancel);
  if(mirrored.has(e.pointerId)){
   const mid=-e.pointerId-10;
-  if(!cancel&&fingers.has(mid))sendPointer(move,mid,S-x,S-y,p);
+  if(!cancel)move(mid,S-x,S-y,p);
   if(fingers.has(mid))lift(mid,cancel);
   mirrored.delete(e.pointerId)
  }
@@ -233,10 +269,13 @@ $('finishTop').onclick=()=>{closeToppings();notify('撒好啦，快捏开试试'
 function mirrCancel(){mirrored.clear();cancelAll()}
 function choose(n){
  n=((n%items.length)+items.length)%items.length;
+ mirrored.clear();boardRect=null;
  closeToppings(true);
+ prime();
  write('last',n);
- startGame(n);prime();sfx('down',.4);buzz(.32);
- $('board').animate?.([{opacity:.65,scale:'.94'},{opacity:1,scale:'1'}],{duration:210})
+ startGame(n);sfx('down',.26,{priority:0});buzz(.25);
+ swapAnimation?.cancel();
+ if(!reduceMotion)swapAnimation=$('board').animate?.([{opacity:.8},{opacity:1}],{duration:105})
 }
 function nextItem(){
  const order=getBrowseOrder(),pos=order.indexOf(index);
@@ -282,7 +321,12 @@ function showLevel(){
  $('buzz').setAttribute('aria-pressed',String(!!level));
  [...$('strengths').children].forEach((b,i)=>{b.classList.toggle('active',level===i);b.setAttribute('aria-pressed',String(level===i))})
 }
-function setLevel(i){level=i;failed=false;write('level',level);stopFeedback();showLevel();buzz(.68);wake()}
+function setLevel(i){
+ level=i;failed=false;write('level',level);stopFeedback();showLevel();
+ $('support').textContent=getHapticStatusText();
+ if(level)buzz(.68);
+ wake()
+}
 $('buzz').onpointerdown=()=>{held=false;longTimer=setTimeout(()=>{held=true;settings()},480)};
 $('buzz').onpointerup=$('buzz').onpointercancel=$('buzz').onpointerleave=()=>clearTimeout(longTimer);
 $('buzz').oncontextmenu=e=>e.preventDefault();
@@ -396,6 +440,7 @@ function settings(){
  showLevel();showSound();showDiy();
  $('support').textContent=typeof getHapticStatusText==='function'?getHapticStatusText():'通用体感震动已开启（低频脉冲 + 画面微震）。';
  $('settings').showModal();
+ $('settingsBody').scrollTop=0;
  try{$('settings').focus({preventScroll:true})}catch(_){$('settings').focus()}
 }
 const volumeButtons=soundChoices.map((name,i)=>{
@@ -403,11 +448,19 @@ const volumeButtons=soundChoices.map((name,i)=>{
  b.onclick=()=>{setSound(i);showSound()};$('soundBtns').append(b);return b
 });
 function showSound(){
+ const btn=$('soundToggle');
+ btn.setAttribute('aria-pressed',String(soundOn));
+ btn.querySelector('span').textContent=soundOn?'音效':'静音';
+ btn.title=soundOn?'关闭音效':'开启音效';
  volumeButtons.forEach((button,i)=>{
   button.classList.toggle('active',i===soundLevel);
   button.setAttribute('aria-pressed',String(i===soundLevel))
  })
 }
+$('soundToggle').onclick=()=>{
+ setSound(soundOn?0:read('volume')==='1'?1:2);
+ showSound()
+};
 $('done').onclick=()=>$('settings').close();
 for(let [i,name] of ['关','轻柔','标准','强烈'].entries()){
  let b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>setLevel(i);$('strengths').append(b)
@@ -509,6 +562,7 @@ function openStudio(){
  closeToppings(true);mirrCancel();
  syncStudioUi();
  $('diyStudio').showModal();
+ $('studioBody').scrollTop=0;
  try{$('diyStudio').focus({preventScroll:true})}catch(_){$('diyStudio').focus()}
 }
 function closeStudio(){if($('diyStudio').open)$('diyStudio').close()}
@@ -779,7 +833,7 @@ function renderShelf(scrollNav=false){
  }
  list.append(frag)
 }
-function closeShelf(){stopThumbBatch();$('play').hidden=false;$('shelf').hidden=true;wake()}
+function closeShelf(){stopThumbBatch();$('play').hidden=false;$('shelf').hidden=true;tilt.sync();wake()}
 $('shelfSearch').oninput=()=>renderShelf(false);
 $('randomBtn').onclick=()=>{
  const untried=[];
@@ -794,6 +848,7 @@ $('album').onclick=()=>{
  closeToppings(true);mirrCancel();
  if(!$('tools').hidden)setToolsOpen(false);
  $('play').hidden=true;$('shelf').hidden=false;
+ tilt.sync();
  $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪糕）';
  $('shelfSearch').value='';
  buildNav();
@@ -822,7 +877,7 @@ $('shelfSearch').placeholder='搜'+items.length+'款名称或标签（夜光/雪
 const savedLast=read('last');
 const parsedLast=savedLast!==undefined&&savedLast!==null&&savedLast!==''?Number(savedLast):NaN;
 const initialIndex=Number.isInteger(parsedLast)&&parsedLast>=0&&parsedLast<items.length?parsedLast:0;
-showLevel();restoreDiy();syncTopUi();startGame(initialIndex);background();
+showLevel();showSound();restoreDiy();syncTopUi();startGame(initialIndex);background();
 
 /* Native-shell hooks: Android WebView routes the system Back gesture here first. */
 window.__nienieBack=function(){
@@ -836,5 +891,5 @@ window.__nienieBack=function(){
  if(!$('tools').hidden){setToolsOpen(false);return true}
  return false
 };
-window.__nieniePause=function(){try{stopFeedback();closeToppings(true)}catch(_){}};
-window.__nienieResume=function(){try{wake()}catch(_){}};
+window.__nieniePause=function(){playback.pause();tilt.pause();mirrCancel();closeToppings(true)};
+window.__nienieResume=function(){tilt.sync();playback.foreground();wake()};

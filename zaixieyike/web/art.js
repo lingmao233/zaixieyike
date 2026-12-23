@@ -28,10 +28,11 @@ function fastNoise(x,y){
  let a=table[k],b=table[(k+1)&65535],c0=table[(k+256)&65535],d0=table[(k+257)&65535];
  let e=a+(b-a)*u;return e+(c0+(d0-c0)*u-e)*v
 }
-function layer(scale=1,w=S,h=S){
+function layer(scale=1,w=S,h=S,readback=false){
  const cw=Math.round(w*scale),ch=Math.round(h*scale);
  let el=makeCanvas(cw,ch);el.width=cw;el.height=ch;
- let c=el.getContext('2d');c.scale(scale,scale);return {el,c,scale}
+ let c=readback&&!mini?el.getContext('2d',{willReadFrequently:true}):el.getContext('2d');
+ c.scale(scale,scale);return {el,c,scale}
 }
 function pixels(c,w,h){
  if(c.createImageData)return c.createImageData(w,h);
@@ -101,6 +102,9 @@ function path(c,p){
 }
 function shape(c,p,f,s,w){path(c,p);paint(c,f,s,w)}
 function oval(c,x,y,a,b,f,s,w,t=0){
+ if(!mini&&c.ellipse){
+  c.beginPath();c.ellipse(x,y,abs(a),abs(b),t,0,TAU);paint(c,f,s,w);return
+ }
  c.save();c.translate(x,y);c.rotate(t);c.scale(a,b);c.beginPath();c.arc(0,0,1,0,TAU);c.restore();paint(c,f,s,w)
 }
 function rect(c,x,y,w,h,r,f,s,l){shape(c,[x+r,y,x+w-r,y,'Q',x+w,y,x+w,y+r,x+w,y+h-r,'Q',x+w,y+h,x+w-r,y+h,x+r,y+h,'Q',x,y+h,x,y+h-r,x,y+r,'Q',x,y,x+r,y,'Z'],f,s,l)}
@@ -110,7 +114,12 @@ function clearSh(c){c.shadowColor='transparent';c.shadowBlur=c.shadowOffsetX=c.s
 function roughen(l,intensity,coarse=1,skipPut=false){
  let {el,c,scale}=l,w=el.width,im=c.getImageData(0,0,w,w),d=im.data;
  if(!intensity)return d;
- let invScale=1/scale,rs=(seed^0x9e3779b9)>>>0,ux=new Uint8Array(w);
+ let invScale=1/scale,rs=(seed^0x9e3779b9)>>>0;
+ if(surfaceKernel&&w===S*scale&&
+    ((scale===2&&coarse===1&&!skipPut)||(scale===1&&coarse===.75&&skipPut))){
+  return surfaceKernel.grain(c,d,rs,intensity,scale===2)
+ }
+ let ux=new Uint8Array(w);
  let half=-.5*intensity,rMul=intensity*INV32,cMul=intensity*coarse;
  for(let x=0;x<w;x++)ux[x]=(x*invScale|0)&255;
  if(coarse===1){

@@ -1,0 +1,66 @@
+Chromium
+PASS switch consumes cached bitmap
+PASS slow motion lowers only the stage resolution, then restores full detail
+PASS reset reuses only clean artwork
+PASS tear film
+PASS release torn film
+PASS restore pouch
+PASS toppings have independent input
+PASS topping and tools panels do not overlap
+PASS sprinkle topping 1
+PASS clear topping 1
+PASS sprinkle topping 2
+PASS clear topping 2
+PASS sprinkle topping 3
+PASS clear topping 3
+PASS sprinkle topping 4
+PASS clear topping 4
+PASS sprinkle topping 5
+PASS clear topping 5
+PASS sprinkle topping 6
+PASS clear topping 6
+PASS return to normal touch
+PASS viscosity, thread, bubbles and colour swirl
+PASS save a dark DIY toy with both image layers
+PASS DIY layers do not leak
+PASS album restores same-session artwork
+PASS saved custom recipe survives restart
+PASS random selection
+PASS no tool errors []
+PASS controls and dialogs reachable at 17 sizes
+PASS real HTML audio playback with missing Web Audio
+PASS fallback mute after switch
+PASS real HTML audio playback with frozen Web Audio
+PASS fallback mute after switch
+PASS loss of WebGL context during play keeps CPU rendering and switching
+
+WebKit
+PASS synchronous switch available without prefetch
+PASS slow motion lowers only the stage resolution, then restores full detail
+PASS reset reuses only clean artwork
+PASS tear film
+PASS release torn film
+PASS restore pouch
+PASS toppings have independent input
+PASS topping and tools panels do not overlap
+PASS sprinkle topping 1
+PASS clear topping 1
+PASS sprinkle topping 2
+PASS clear topping 2
+PASS sprinkle topping 3
+PASS clear topping 3
+PASS sprinkle topping 4
+PASS clear topping 4
+PASS sprinkle topping 5
+PASS clear topping 5
+PASS sprinkle topping 6
+PASS clear topping 6
+PASS return to normal touch
+PASS viscosity, thread, bubbles and colour swirl
+PASS save a dark DIY toy with both image layers
+PASS DIY layers do not leak
+PASS album restores same-session artwork
+PASS saved custom recipe survives restart
+PASS random selection
+PASS no tool errors []
+PASS controls and dialogs reachable at 17 sizes

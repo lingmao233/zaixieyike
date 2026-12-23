@@ -89,9 +89,6 @@ function _topClinkSound(now) {
 function _topPopSound(now) {
  if (now - _topLastPop < 68) return;
  _topLastPop = now;
- if (typeof synthPopTone === 'function') {
-  try { synthPopTone(range(0.88, 1.24)); } catch (_) {}
- }
  _topSfx('pop', 0.42);
  _topBuzz(0.34);
 }
@@ -99,9 +96,6 @@ function _topPopSound(now) {
 function _topCrumbleSound(now) {
  if (now - _topLastCrumble < 78) return;
  _topLastCrumble = now;
- if (typeof synthCrumbleChunk === 'function') {
-  try { synthCrumbleChunk(); } catch (_) {}
- }
  _topSfx('snap', 0.38);
  _topBuzz(0.3);
 }
@@ -291,7 +285,9 @@ function sprinkleBurst(typeId, cx = 216, cy = 205, count = 14) {
 }
 
 function hasActiveToppings() {
- if (activeTopping || shakerState.burstUntil > Date.now()) return true;
+ if (shakerState.burstUntil > Date.now()) return true;
+ if (activeTopping && (shakerState.active || abs(shakerState.x - shakerState.tx) > .1 ||
+     abs(shakerState.y - shakerState.ty) > .1 || abs(shakerState.tilt - .12) > .003)) return true;
  for (let i = 0; i < toppingItems.length; i++) {
   const a = toppingItems[i];
   if (a.z > 0.2 || abs(a.vx) + abs(a.vy) > 0.08 || abs(a.vsx) + abs(a.vsy) > 0.03) return true;
@@ -323,7 +319,8 @@ function _confineTopping(a, bagged) {
 
 function updateToppings(now, dt, bagged, pts, sampleSlimeVel) {
  const h = clamp(dt / 16.67, 0.2, 2.2);
- const ease = min(1, 0.18 * h);
+ // Direct tracking while pouring, a short time-based ease on approach.
+ const ease = shakerState.active ? 1 : 1 - Math.exp(-dt / 38);
  shakerState.x += (shakerState.tx - shakerState.x) * ease;
  shakerState.y += (shakerState.ty - shakerState.y) * ease;
 

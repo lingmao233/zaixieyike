@@ -1427,7 +1427,7 @@ function locateExtraRegions(id){
 
 function drawExtraInterior(id){
  const s=extraMeta[id];
- const a=layer(1),c=a.c;
+ const a=layer(1,S,S,true),c=a.c;
  const pal=(s&&s.innerColors)||['#fff4db','#f1d6ad','#9f744a'];
  c.fillStyle=radial(c,184,154,230,...pal);c.fillRect(0,0,S,S);
  if(s){
