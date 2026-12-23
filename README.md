@@ -2,12 +2,13 @@
 
 **1.1.0 体验版**　轻点听壳裂开，按住滑动把碎片揉进馅里。双指从两侧向里捏，可以把流心挤出来。保留经典 24 款、扩展 176 款和 DIY。
 
-[单文件网页](index.html) · [手机试玩](手机试玩.cmd) · [测试记录](docs/verification/README.md) · [来源说明](SOURCE_NOTICE.md)
+**[手机直接试玩](https://lingmao233.github.io/zaixieyike/?v=3)** · [单文件网页](index.html) · [局域网试玩](手机试玩.cmd) · [测试记录](docs/verification/README.md) · [来源说明](SOURCE_NOTICE.md)
 
 <img src="docs/screenshots/01-home.png" width="260" alt="流心咸鸭蛋首屏"> <img src="docs/screenshots/05-egg-broken.png" width="260" alt="捏开蛋壳后推动流心">
 
 ## 试玩
 
+- **手机直接打开**　用 Safari 或 Chrome 打开 [GitHub Pages 体验版](https://lingmao233.github.io/zaixieyike/?v=3)。首屏能看到“音效”和“更多玩法”。轻按一颗，再点“下一个”试试换款后的声音。
 - **电脑**　用浏览器打开下载后的 `index.html`。左右方向键换款，R 重捏，按住 Shift 拖动可模拟双指。将焦点移到食物后可用空格按压。
 - **iPhone 或 Android 手机**　电脑和手机接入同一个可信 Wi-Fi。在装有 Python 3 的 Windows 电脑双击 `手机试玩.cmd`。按电脑页面上的地址在 Safari 或 Chrome 打开，装有 OpenCV 的电脑还会显示本地生成的二维码。关掉命令窗口即可停止分享。其他系统可运行 `python scripts/preview.py --lan --show`。
 - **离线安装与倾斜**　将 [dist](dist/) 内的文件一起部署到可用的 HTTPS 站点。Safari 中可用“分享 → 添加到主屏幕”。局域网 HTTP 试玩只用于测试触摸和声音。仓库已有的 [v1.0.0 APK](release/zaixieyike-android-v1.0.0.apk) 和 [历史发布页](https://github.com/lingmao233/zaixieyike/releases/tag/v1.0.0) 对应旧版。本地构建不会自动更新 GitHub Pages。
