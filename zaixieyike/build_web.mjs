@@ -8,21 +8,24 @@ const here = dirname(fileURLToPath(import.meta.url));
 process.chdir(here);
 
 const read = (f) => readFileSync('web/' + f, 'utf8');
-const recordings = {}, durations = {}, takes = {};
+const recordings = {}, durations = {}, takes = {}, rates = {};
 
 for (const name of readdirSync('foley').filter((f) => f.endsWith('.wav')).sort()) {
   const data = readFileSync('foley/' + name), id = name.slice(0, -4);
+  if (data.length <= 44 || data.length % 2) throw Error('Invalid WAV length: ' + name);
+  const rate = data.readUInt32LE(24);
   if (
     data.toString('ascii', 0, 4) !== 'RIFF' || data.toString('ascii', 36, 40) !== 'data' ||
-    data.readUInt16LE(20) !== 1 || data.readUInt16LE(22) !== 1 || data.readUInt32LE(24) !== 22050 ||
+    data.readUInt16LE(20) !== 1 || data.readUInt16LE(22) !== 1 || ![22050, 44100].includes(rate) ||
+    data.readUInt32LE(28) !== 2 * rate || data.readUInt16LE(32) !== 2 ||
     data.readUInt16LE(34) !== 16 || data.readUInt32LE(40) !== data.length - 44
   ) throw Error('Invalid WAV: ' + name);
   const match = /^([a-z]+)(\d+)$/.exec(id);
   if (!match) throw Error('Invalid take name: ' + name);
   (takes[match[1]] ??= []).push(id);
   recordings[id] = data.subarray(44).toString('base64');
-  // 22050 Hz * 2 bytes per sample = 44100 bytes per second
-  durations[id] = Math.ceil(((data.length - 44) * 1000) / 44100);
+  rates[id] = rate;
+  durations[id] = Math.ceil(((data.length - 44) * 1000) / (rate * 2));
 }
 
 for (const key of ['knock','press','shell','snap','chip','crush','crumb','knead','cream','pop','juice','lift','bag']) {
@@ -30,7 +33,7 @@ for (const key of ['knock','press','shell','snap','chip','crush','crumb','knead'
 }
 
 function assemble(names) {
-  return 'const foleyTakes=' + JSON.stringify(takes) + ',soundLength=' + JSON.stringify(durations) + ';\n' + names.map((f) => read(f + '.js')).join('\n')
+  return 'const foleyTakes=' + JSON.stringify(takes) + ',soundLength=' + JSON.stringify(durations) + ',sampleRates=' + JSON.stringify(rates) + ';\n' + names.map((f) => read(f + '.js')).join('\n')
     .replace('/* recordings */ {}', () => JSON.stringify(recordings))
     .replace("/* surface.frag */ ''", () => JSON.stringify(readFileSync('renderer/surface.frag','utf8').replace(/\r\n/g,'\n')))
     .replace("/* surface-simd.wasm */ ''", () => JSON.stringify(readFileSync('renderer/surface-simd.wasm').toString('base64')))

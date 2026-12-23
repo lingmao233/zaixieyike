@@ -170,6 +170,7 @@ def media_fallback(browser, device, url):
         ctx = browser.new_context(**device, service_workers="block")
         ctx.add_init_script("""
           window.plays=[];window.htmlMedia=[];
+          Object.defineProperty(HTMLMediaElement.prototype,'volume',{get(){return 1},configurable:true});
           const original=HTMLMediaElement.prototype.play;
           HTMLMediaElement.prototype.play=function(){
              if(!htmlMedia.includes(this)){
@@ -199,6 +200,36 @@ def media_fallback(browser, device, url):
         page.wait_for_timeout(480)
         expect(page.evaluate("plays.some(([s,v,blob])=>blob && s>.04 && v>0) && htmlMedia.length<=3"),
                "real HTML audio playback with " + mode + " Web Audio")
+        if mode == "missing":
+            # Exercise exactly the same take at each setting, even with a
+            # read-only media volume. Check the real WAV bytes sent to audio.
+            readings = page.evaluate("""async()=>{
+              const levels=[];
+              const random=Math.random;
+              try {
+                for (const level of [1,2,3]) {
+                  setSound(level);
+                  playback.stop(0);
+                  // Consume the last-take history, then take 0 every time.
+                  Math.random=()=>.9999;
+                  playback.play('shell',1);
+                  playback.stop(0);
+                  Math.random=()=>0;
+                  playback.play('shell',1);
+                  const src=htmlMedia.find(a=>!a.paused).src;
+                  const data=await (await fetch(src)).arrayBuffer();
+                  const header=new DataView(data), pcm=new Int16Array(data,44);
+                  let sum=0;
+                  for(const x of pcm)sum+=x*x;
+                  levels.push([header.getUint32(24,true),pcm.length,Math.sqrt(sum/pcm.length)]);
+                  playback.stop(0)
+                }
+              } finally {Math.random=random}
+              return levels
+            }""")
+            expect(all(r[0] == 44100 and r[1] == readings[0][1] for r in readings)
+                   and 0 < readings[0][2] < readings[1][2] < readings[2][2],
+                   "fallback PCM preserves fracture sample rate and three gain levels")
         page.evaluate("plays.length=0")
         page.locator("#next").tap()
         page.touchscreen.tap(x, y)

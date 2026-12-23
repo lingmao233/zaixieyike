@@ -183,6 +183,32 @@ def audio_and_touch(browser, device, url):
     ev("choose(0)")
     wait(240)
     check_tap(page, "after repeated swaps")
+    # Keep press-and-hold separate from mute. Use real touch events so
+    # synthetic compatibility clicks and pointer cancellation are covered.
+    rect = page.locator("#soundToggle").bounding_box()
+    button = (rect["x"]+rect["width"]/2, rect["y"]+rect["height"]/2)
+    touch("Start", [button])
+    touch("Cancel", [])
+    wait(520)
+    expect(ev("!$('settings').open && soundLevel===2"), "cancelled hold does not open or mute")
+    touch("Start", [button])
+    page.wait_for_function("$('settings').open", timeout=2000)
+    touch("End", [])
+    wait(90)
+    expect(ev("soundLevel===2 && $('settings').open && volumeButtons.length===4"),
+           "long press opens volume controls without muting")
+    tap("#soundBtns button:nth-child(4)")
+    expect(ev("soundLevel===3 && soundOn && read('volume')==='3' && volumeButtons[3].getAttribute('aria-pressed')==='true'"),
+           "loud level selectable and stored")
+    tap("#done")
+    tap("#soundToggle")
+    tap("#soundToggle")
+    expect(ev("soundLevel===3 && soundOn && $('soundToggle').innerText.trim()==='响亮'"),
+           "loud level restored after mute")
+    tap("#next")
+    wait(260)
+    check_tap(page, "loud level after switch")
+    expect(ev("soundLevel===3 && saved===playback.context"), "no new context for volume change")
     # UI mute and restore including light volume.
     tap("#moreToggle")
     tap("#diyBtn")
@@ -247,6 +273,8 @@ def offline(browser, device, url):
     page.goto(url + "icon-48.png")
     page.evaluate("""async()=>{
       let c=await caches.open('other-app');await c.put('/unrelated',new Response('safe'));
+      let recent=await caches.open('nienie:'+location.origin+'/:v3');
+      await recent.put('/index.html',new Response('v3'));
       let old=await caches.open('nienie-classic-v2');
       await old.put('/index.html',new Response('v2'));await old.put('/sibling/index.html',new Response('sibling'))
     }""")
@@ -254,11 +282,17 @@ def offline(browser, device, url):
     page.wait_for_function("navigator.serviceWorker.controller !== null")
     expect(page.evaluate("""async()=>{
       const names=await caches.keys();
-      return names.includes('other-app')&&!!(await caches.match('/unrelated'))&&!!(await caches.match('/sibling/index.html'))
+      const current='nienie:'+location.origin+'/:';
+      return names.includes(current+'v4')&&!names.includes(current+'v3')
+        &&names.includes('other-app')&&!!(await caches.match('/unrelated'))&&!!(await caches.match('/sibling/index.html'))
         &&!(await (await caches.open('nienie-classic-v2')).match('/index.html'))
     }"""), "worker only migrates its own paths")
+    page.evaluate("setSound(3);setSound(0)")
     ctx.set_offline(True)
     page.goto(url + "index.html?v=offline")
+    expect(page.evaluate("!soundOn && soundLevel===0"), "mute persists through offline restart")
+    page.locator("#soundToggle").tap()
+    expect(page.evaluate("soundOn && soundLevel===3"), "loud preference restored after offline restart")
     page.touchscreen.tap(*center(page))
     page.wait_for_function("broken>0 && playback.context?.state==='running'")
     expect(page.evaluate("items.length===200 && !!surfaceKernel"), "offline deep link boots with graphics and audio")

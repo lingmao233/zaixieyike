@@ -1,8 +1,12 @@
 let level=Number(read('level')||2),soundOn=read('sound')!=='0',failed=false;
 if(![0,1,2,3].includes(level))level=2;
 let lastBuzz=-1e5,lastCrack=-1e5,lastPress=-1e5,nextRub=-1e5,nextChip=0,beatLog=[],pending=[];
-const soundChoices=['关','轻声','标准'];
-let soundLevel=soundOn?(read('volume')==='1'?1:2):0;
+const soundChoices=mini?['关','轻声','标准']:['关','轻声','标准','响亮'];
+function savedSoundLevel(){
+ const v=Number(read('volume'));
+ return Number.isInteger(v)&&v>0&&v<soundChoices.length?v:2
+}
+let soundLevel=soundOn?savedSoundLevel():0;
 const hasVibrate=!mini&&typeof navigator!=='undefined'&&typeof navigator.vibrate==='function';
 const isIos=!mini&&typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
 const hapticKick={x:0,y:0,scale:0,ring:0,rx:216,ry:216};
@@ -91,8 +95,11 @@ function prime(){
 function setSound(i){
  if(!mini)playback.stop(0);
  soundLevel=i;soundOn=i!==0;write('sound',+soundOn);
- if(soundOn)write('volume',i);
- if(soundOn){prime();sfx('snap',.56)}
+ if(soundOn){
+  write('volume',i);
+  prime();
+  sfx('snap',mini ? .56 : .86)
+ }
  else if(!mini)playback.configureSession(false);
  else destroyAudioPool()
 }
@@ -162,10 +169,10 @@ function rubSound(power,now,contact){
  // Fragments soften as they are ground into the filling. No looping clip
  // continues on a stationary finger, and the trailing voice fades on lift.
  const crunchy=grit>.25&&(opened<3||Math.random()<min(.89,grit*.4));
- const volume=(.33+.52*power)*(crunchy?.94:1);
+ const volume=(.33+.52*power)*(hard&&!crunchy ? .73 : 1);
  const key=crunchy?'crush':recipe.rub;
  const length=sfx(key,volume,{channel:'rub',priority:0,pitch:rate,original:recipe.rub});
- nextRub=now+clamp(length*(.79-.24*power),86,231)
+ nextRub=now+clamp(length*(.79-.24*power),crunchy?168-46*power:86,231)
 }
 function fire(strength,now){
  lastBuzz=now;
@@ -231,7 +238,8 @@ function feedback(event,power=1,contact){
   const p=contact||fingers.values().next().value;
   const fresh=hard&&p&&scene.data[texel(p.x,p.y)+3]>96&&
     scene.tiles[cellIndexHi[limitX(p.y)*S+limitX(p.x)]].state!==2;
-  sfx(fresh?'knock':'press',fresh?.5:.44,{priority:2,original:'down'});
+  const touchVolume=fresh ? (mini ? .5 : .29) : .44;
+  sfx(fresh?'knock':'press',touchVolume,{priority:2,original:'down'});
   buzz(.26);iosPulse()
  }else if(event==='crack'){
   const gap=now-lastCrack;
@@ -242,17 +250,23 @@ function feedback(event,power=1,contact){
   const key=mode==='peach'?'fruit':recipe.hit;
   if(crispy){
    if(full&&(first||gap>215)){
-    sfx(key,first?.94:.67,{priority:3});
-    nextChip=now+103;
-    nextRub=max(nextRub,now+(first?123:92));
+    if(!mini){
+     playback.stop(.008,'rub');
+     playback.stop(.008,'squeeze');
+     playback.stop(.008,'fracture')
+    }
+    sfx(key,first?1:.80,{priority:3,channel:'fracture'});
+    // Keep the small chips and rubbing out of the first snap's quiet gap.
+    nextChip=now+(first?167:119);
+    nextRub=max(nextRub,now+(first?215:137));
     buzz(first?1:.74);
     if(level>1&&first)buzz(.38,61)
    }else if(now>=nextChip){
     // A run of fractures sounds like a cascade. Keep the large attack for
     // the first split, then let smaller flakes tail off through the paste.
     const density=clamp(1-opened/26,.42,1);
-    sfx('chip',(.24+.21*power)*density*(.83+Math.random()*.28),{priority:2,original:key});
-    nextChip=now+56+Math.random()*53;
+    sfx('chip',(.32+.27*power)*density*(.83+Math.random()*.28),{priority:2,original:key});
+    nextChip=now+65+Math.random()*64;
     buzz(.42*power)
    }
   }else{
@@ -265,7 +279,7 @@ function feedback(event,power=1,contact){
   }
  }else if(event==='squeeze'){
   if(now>=nextRub){
-   sfx(recipe.rub,.49,{priority:1});nextRub=now+155;
+   sfx(recipe.rub,.49,{channel:'squeeze',priority:1});nextRub=now+155;
    buzz(.27)
   }
  }else if(event==='rub'){
@@ -276,7 +290,7 @@ function feedback(event,power=1,contact){
   // A tap can end before the minimum interval between impulses. Keep its
   // primary fracture pulse, but cancel trailing friction and aftershocks.
   pending=pending.filter(p=>p.strength>=.6&&p.when-now<=80);
-  if(now-lastPress>110&&now-lastCrack>82){
+  if(now-lastPress>110&&now-lastCrack>(hard?240:82)){
    sfx('up',.31,{priority:0});
    if(now-lastBuzz>interval())buzz(.15)
   }

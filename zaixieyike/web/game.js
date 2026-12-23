@@ -316,7 +316,30 @@ $('dualBtn').onclick=()=>{
 };
 $('diyBtn').onclick=()=>settings();
 $('makeBtn').onclick=()=>openStudio();
-let longTimer,held=false;
+// Short taps still toggle immediately. Holding either control opens
+// settings without changing the current sound or vibration preference.
+function bindFeedbackButton(id,toggle){
+ const button=$(id);
+ let timer,held=false;
+ const cancel=()=>clearTimeout(timer);
+ button.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  cancel();
+  held=false;
+  timer=setTimeout(()=>{
+   held=true;
+   settings();
+   $(id==='soundToggle'?'sound':'strengths').scrollIntoView({block:'nearest'})
+  },480)
+ };
+ button.onpointerup=button.onpointercancel=button.onpointerleave=cancel;
+ window.addEventListener('blur',cancel);
+ button.oncontextmenu=e=>e.preventDefault();
+ button.onclick=e=>{
+  if(held&&e.detail){held=false;return}
+  toggle()
+ }
+}
 function showLevel(){
  $('buzz').setAttribute('aria-pressed',String(!!level));
  [...$('strengths').children].forEach((b,i)=>{b.classList.toggle('active',level===i);b.setAttribute('aria-pressed',String(level===i))})
@@ -327,14 +350,10 @@ function setLevel(i){
  if(level)buzz(.68);
  wake()
 }
-$('buzz').onpointerdown=()=>{held=false;longTimer=setTimeout(()=>{held=true;settings()},480)};
-$('buzz').onpointerup=$('buzz').onpointercancel=$('buzz').onpointerleave=()=>clearTimeout(longTimer);
-$('buzz').oncontextmenu=e=>e.preventDefault();
-$('buzz').onclick=()=>{
- if(held){held=false;return}
+bindFeedbackButton('buzz',()=>{
  setLevel(level?0:2);
  notify(level?(typeof getHapticStatusText==='function'?getHapticStatusText():'通用体感震动已开启'):'震动已关闭 · 长按调整手感')
-};
+});
 
 /* Shared Options */
 const fillOptions=[
@@ -450,17 +469,20 @@ const volumeButtons=soundChoices.map((name,i)=>{
 function showSound(){
  const btn=$('soundToggle');
  btn.setAttribute('aria-pressed',String(soundOn));
- btn.querySelector('span').textContent=soundOn?'音效':'静音';
- btn.title=soundOn?'关闭音效':'开启音效';
+ const label=soundOn?(soundLevel===2?'音效':soundChoices[soundLevel]):'静音';
+ btn.querySelector('span').textContent=label;
+ btn.title=(soundOn?'轻点静音':'轻点开启音效')+'，长按调音量';
+ btn.setAttribute('aria-label',label==='音效'?label:'音效 · '+label);
+ btn.setAttribute('aria-description','长按调音量');
  volumeButtons.forEach((button,i)=>{
   button.classList.toggle('active',i===soundLevel);
   button.setAttribute('aria-pressed',String(i===soundLevel))
  })
 }
-$('soundToggle').onclick=()=>{
- setSound(soundOn?0:read('volume')==='1'?1:2);
+bindFeedbackButton('soundToggle',()=>{
+ setSound(soundOn?0:savedSoundLevel());
  showSound()
-};
+});
 $('done').onclick=()=>$('settings').close();
 for(let [i,name] of ['关','轻柔','标准','强烈'].entries()){
  let b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>setLevel(i);$('strengths').append(b)

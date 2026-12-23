@@ -16,6 +16,10 @@
 - 基线提供：200 款物品定义与程序化 Canvas 2D 美术（`web/food.js`、`web/extraArtLib.js`、`web/catalogExtra1..6.js`）、软体/破壳/流心物理（`web/physics.js`、`web/liquid.js`）、72 段 WAV 录音（`audio/*.wav`）、音效与震动层（`web/feedback.js`）、界面与交互（`web/page.html`、`web/ui.css`、`web/game.js`）、PWA/构建思路（原 `build.mjs`）。
 - 上游还有微信小游戏、微信小程序、抖音小游戏工程；本次交付**只使用 Web 构建路径**，不打包这些小程序工程（Android APK 是原生 WebView 壳 + 同一单文件 Web 应用）。
 
+## 网页 v4 破壳声更新
+
+沿用仓库中已有的四条工坊原稿。对照过[脆片系列](https://www.bilibili.com/video/BV1d28i6rEhT/?t=8)、[黄油捏捏厚度对比](https://www.bilibili.com/video/BV1EWYv6JESL/?t=9)和[脆皮软心砖](https://www.bilibili.com/video/BV1kSNVeyEL9/?t=1)的断裂节奏。实拍音频只用来试听，没有混入游戏或提交到仓库。生成过程见[拟音脚本](scripts/make_foley.py)。
+
 ## 1.1.0 声音与交互更新
 
 此次改动从 [lingmao233/zaixieyike 的 5036802](https://github.com/lingmao233/zaixieyike/commit/5036802c0c81cb531f2e758822e8374641fa5986) 继续开发。保留现有程序化插图。下方早期改造清单和素材记录仅描述仓库历史。

@@ -100,21 +100,25 @@ const playback = (() => {
 
  // A tap and a crack can land in the same sample. Keep single quiet clips
  // linear, round only the top of the sum, and avoid lookahead on the attack.
+ const masterGain = 1.10;
+ function limit(x) {
+  const hot = Math.abs(x) - .49;
+  return hot <= 0 ? x : Math.sign(x) * (.49 + .21 * Math.tanh(hot / .21));
+ }
  let ceilingCurve;
  function connectOutput(c) {
   output = c.createGain();
   try {
    const ceiling = c.createWaveShaper();
    if (!ceilingCurve) {
-    ceilingCurve = Float32Array.from({length:4097}, (_,i) => {
-     const x = (i - 2048) / 512;
-     const hot = Math.abs(x) - .76;
-     return hot <= 0 ? x : Math.sign(x) * (.76 + .20 * Math.tanh(hot / .20));
-    });
+    ceilingCurve = Float32Array.from({length:4097}, (_,i) => limit((i - 2048) / 512));
    }
    ceiling.curve = ceilingCurve;
+   // Smooth the saturation between samples when supported. Keep the
+   // ceiling itself on WebViews that only support the default resolution.
+   try { ceiling.oversample = '2x'; } catch (_) {}
    ceiling.connect(c.destination);
-   output.gain.value = .88 / 4;
+   output.gain.value = masterGain / 4;
    output.connect(ceiling);
   } catch (_) {
    output.gain.value = .74;
@@ -229,28 +233,42 @@ const playback = (() => {
 
  function buffer(id) {
   if (buffers.has(id)) return buffers.get(id);
-  const pcm = samplePCM(id), b = ctx.createBuffer(1, pcm.length, 22050);
+  const pcm = samplePCM(id), b = ctx.createBuffer(1, pcm.length, sampleRates[id]);
   b.getChannelData(0).set(pcm);
   buffers.set(id, b);
   return b;
  }
 
  // HTML audio is a last resort for WebViews without a usable AudioContext.
- // Reconstruct the WAV header locally. No request or extra app asset needed.
- function mediaUrl(id) {
-  if (urls.has(id)) return urls.get(id);
-  const raw = atob(recordings[id]), bytes = new Uint8Array(44 + raw.length);
-  const view = new DataView(bytes.buffer);
+ // Some mobile players ignore element.volume. Bake the requested gain
+ // into the local WAV. Quantize it to bound cache churn while dragging.
+ function mediaUrl(id, gain) {
+  const step = Math.round(gain * 32);
+  const key = id + ':' + step;
+  if (urls.has(key)) return urls.get(key);
+  const pcm = samplePCM(id), size = pcm.length * 2, rate = sampleRates[id];
+  const bytes = new Uint8Array(44 + size), view = new DataView(bytes.buffer);
   for (const [offset, label] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']]) {
    for (let i=0; i<label.length; i++) bytes[offset+i] = label.charCodeAt(i);
   }
-  for (const [offset, value] of [[4,36+raw.length],[16,16],[20,65537],[24,22050],
-                                  [28,44100],[32,1048578],[40,raw.length]]) {
+  for (const [offset, value] of [[4,36+size],[16,16],[20,65537],[24,rate],
+                                  [28,rate*2],[32,1048578],[40,size]]) {
    view.setUint32(offset, value, true);
   }
-  for (let i=0; i<raw.length; i++) bytes[i+44] = raw.charCodeAt(i);
+  const scale = masterGain * step / 32;
+  for (let i=0; i<pcm.length; i++) {
+   view.setInt16(44 + 2*i, Math.round(limit(pcm[i] * scale) * 32767), true);
+  }
+  if (urls.size >= 64) {
+   for (const [oldKey, url] of urls) {
+    if (media.some(v => v.audio.src === url)) continue;
+    URL.revokeObjectURL(url);
+    urls.delete(oldKey);
+    break;
+   }
+  }
   const url = URL.createObjectURL(new Blob([bytes], {type:'audio/wav'}));
-  urls.set(id, url);
+  urls.set(key, url);
   return url;
  }
 
@@ -268,8 +286,8 @@ const playback = (() => {
    v.priority = priority;
    const a = v.audio;
    a.pause();
-   a.src = mediaUrl(id);
-   try { a.volume = gain; } catch (_) {}
+   a.src = mediaUrl(id, gain);
+   try { a.preservesPitch = false; } catch (_) {}
    try { a.playbackRate = rate; } catch (_) {}
    a.play()?.catch(() => {});
   } catch (_) { /* A browser can disallow both playback paths. */ }
@@ -283,7 +301,7 @@ const playback = (() => {
   let take = Math.floor(Math.random() * (choices.length - (last == null ? 0 : 1)));
   if (last != null && take >= last) take++;
   const id = choices[take];
-  const gain = clamp(volume * (soundLevel === 1 ? .46 : 1));
+  const gain = clamp(volume) * (soundLevel === 1 ? .39 : soundLevel === 3 ? 1.34 : 1);
   const rate = clamp(pitch * (.963 + Math.random() * .074), .72, 1.35);
   if (!ctx || ctx.state === 'closed') unlock();
   if (!ctx) {

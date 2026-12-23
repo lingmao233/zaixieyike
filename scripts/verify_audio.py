@@ -11,14 +11,17 @@ ROOT = Path(__file__).resolve().parents[1] / "zaixieyike"
 
 def measure(path):
     with wave.open(str(path), "rb") as f:
-        assert (f.getnchannels(), f.getsampwidth(), f.getframerate()) == (1, 2, 22050), path
+        rate = f.getframerate()
+        assert (f.getnchannels(), f.getsampwidth()) == (1, 2), path
+        expected = 44100 if path.stem.startswith(("shell", "snap")) else 22050
+        assert rate == expected, path
         raw = f.readframes(f.getnframes())
     samples = [abs(x) for x, in struct.iter_unpack("<h", raw)]
     peak = max(samples)
     assert 0 < peak < 32767, path
-    onset = next(i for i, x in enumerate(samples) if x >= peak * .15) / 22.05
+    onset = next(i for i, x in enumerate(samples) if x >= peak * .15) * 1000 / rate
     rms = sqrt(sum(x * x for x in samples) / len(samples)) / 32768
-    return onset, len(samples) / 22.05, peak / 32768, 20 * log10(rms)
+    return onset, len(samples) * 1000 / rate, peak / 32768, 20 * log10(rms)
 
 
 if __name__ == "__main__":
@@ -26,7 +29,7 @@ if __name__ == "__main__":
     groups = defaultdict(list)
     starts = []
     seen = set()
-    print("Mono 22050 Hz PCM16. Onset = first sample reaching 15% of that clip's peak.")
+    print("Mono PCM16, 44100 Hz fractures / 22050 Hz other clips. Onset = first sample reaching 15% of that clip's peak.")
     for clip in bank:
         data = clip.read_bytes()
         assert data not in seen, clip
